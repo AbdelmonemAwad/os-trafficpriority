@@ -317,15 +317,21 @@ runs and what it did.
   found; after a full reboot the boot hook set it all again; and turned off, the switch read as before,
   with nothing of the plugin's left;
 - **not measured yet** - ~~os-xgs-npu turning the pause off itself (for the runs above it was turned off
-  by hand),~~ a part from a Firewall: Shaper weight with the pause off, the other front ports while one
-  is full with the pause off, and whether the switch counts its turns in frames or in bytes. Measured
+  by hand),~~ a part from a Firewall: Shaper weight with the pause off, ~~the other front ports while one
+  is full with the pause off~~ (measured on 2026-11-29 with a limit on the full port: a stream out of
+  Port6 kept 861 to 877 Mbit/s beside a full Port8, see
+  [Following Firewall: Shaper](#following-firewall-shaper)), and whether the switch counts its turns in
+  frames or in bytes. Measured
   besides on 2026-11-19: pf's mark from a class into its queue - entry 3 counted 78,691 frames of a
   class's, and queue 7 sent 78,690 of them - and entry 255, behind the vendor's drop-all 254, counting
   79,086 of the other class's; and the weight sequence written, 105 turns, and read back.
 
 Not on the XGS 136 yet: its switch is the same chip, but its network agent shares the bus, and the
 host's reads have taken ports down there (os-xgs-npu #639, #706), so os-xgs-npu only reads it, and the
-page says the queues are not applied on this model. Not on the XGS 2100, 2300 and 3100 either, which
+page says the queues are not applied on this model. On 2026-11-30 a class was written into the XGS
+136's switch by hand for a test: it classified every frame as on the XGS 3300, but the network agent
+reported a live port down and an empty one up meanwhile ([What is tested](#what-is-tested)), so the
+switch stays read only there. Not on the XGS 2100, 2300 and 3100 either, which
 nothing was run on: os-xgs-npu writes the XGS 3300's switch alone. Nor on the front ports on the
 coprocessor's own MACs (the XGS 3300's F1 and F2): they are not behind the switch.
 
@@ -349,7 +355,12 @@ host:
   way that sends into another pipe - ipfw stops at the first rule that sends a packet to a pipe or a
   queue, so a later rule sees only what that one leaves. The switch limits a port, all of it, in steps
   of 1 Mbit/s up to 100 Mbit/s and 10 Mbit/s up to 1 Gbit/s: the tab shows the step written - a pipe of
-  155 Mbit/s is 150 at the port;
+  155 Mbit/s is 150 at the port. With a limit, os-xgs-npu turns port 0's pause off, as with minimums - an
+  os-xgs-npu newer than 0.2.0-alpha.1.3; that one and the older ones leave it on with a limit alone. With
+  the pause on, a port full at its limit held back what the coprocessor sent to the other ports as well:
+  on the second XGS 3300 on 2026-11-29, Port8 held to 100 Mbit/s and filled by two TCP streams, a third
+  one out of Port6 fell from 934 Mbit/s to between 5.3 and 257 (649 and 911 with a strict class), and kept
+  861 to 877 with the pause off;
 - **with the host** - everything else, with why: a rule that matches no DSCP or more than one, a DSCP
   no class marks or pf alone marks, a rule on an interface outside the switch, a pipe's limit for one
   kind of traffic, the way in, a limit or a weight for each address, a scheduler that does not share by
@@ -358,8 +369,14 @@ host:
 Firewall: Shaper still shapes on the host: os-xgs-npu keeps every connection an enabled rule of it
 names with the host, off the hardware
 ([shaper-3300-2026-10-20](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/shaper-3300-2026-10-20.md)).
-What is followed into the switch is added at the ports. Not measured yet: a part or a limit from a
-rule.
+What is followed into the switch is added at the ports. So a class's priority holds in the switch, not
+in the host's pipe: on the second XGS 3300 on 2026-11-30, a 100 Mbit/s pipe taking everything out of
+Port8 was followed as Port8's limit, and a strict class marked EF, sent at 40 Mbit/s by UDP that crossed
+the host, kept only 57.9 and 56.7 % of its frames beside 120 Mbit/s of other traffic, and 34.6 % beside
+300 - the pipe, first come first served, dropped them with the rest before the switch, whose port then
+had nothing waiting for the class's queue to go ahead of. With the same limit set in the switch and no
+pipe, the class kept 99.65 to 100 % ([What is tested](#what-is-tested)). Not measured yet: a part from
+a rule.
 
 ## On a Sophos XGS
 
@@ -403,7 +420,8 @@ stays counted while it is open.
   together stayed at 928 to 941 Mbit/s in every run. So a class for a bulk stream would starve the
   rest, and a minimum is what protects them. The runs, photographed:
   [a4-2026-11-17.png](docs/images/measurements/a4-2026-11-17.png). To be measured with these classes:
-  a part from a Firewall: Shaper weight, a pipe's limit at the port.
+  a part from a Firewall: Shaper weight, ~~a pipe's limit at the port~~ (measured on 2026-11-30,
+  [Following Firewall: Shaper](#following-firewall-shaper)).
 - **the XGS 136, and installing and removing on an appliance** - on 2026-11-17 the rules pfctl
   loads, the mark in hardware with a class's match rule, Marked now and a refusal were tried on an
   XGS 3300, with this branch's files where the installer puts them ([What is tested](#what-is-tested)).
@@ -594,10 +612,100 @@ holds the case. Recorded as found: User Identity switched off and on again withi
 os-xgs-npu's cut list nothing to add (its runs are a minute apart), so a connection opened in those
 seconds keeps its first marking until it ends.
 
+The switch's queues, measured on the second XGS 3300 (vendor version 22 on its coprocessor) with OPNsense
+26.7.9_1 - on 2026-11-29 from 16:40 to 19:58 UTC with this plugin's 1.0.1 and os-xgs-npu 0.2.0-alpha.1.3,
+and on 2026-11-30 from 03:50 to 06:50 UTC with this branch and os-xgs-npu's change that turns port 0's
+pause off with a limit, not yet released, each installed as a user installs it. The bench VM sent
+through it to the XGS 136 behind Port8 and Port6; the box was put back after each day, and os-xgs-npu's
+`verify.sh` found 10 passed and 0 failed both times:
+
+- **a class's mark into its queue, in hardware** (2026-11-29) - a class marking UDP to one port with EF,
+  the sender marking nothing, Port8 at 100 Mbit/s: the class had 39.9 to 40.0 Mbit/s in three runs,
+  losing 21 to 51 of 35,712 datagrams; queue 7 sent 35,727 to 35,729 frames, as many as entry 3
+  counted; the driver's receive counter rose by 342 to 382 frames only, so the connections stayed in
+  hardware; and a sender's own EF on another stream was set to 0. Switched off and applied, the switch
+  read as found. On 2026-11-30, from this branch, by the page's Apply: queue 7 sent 67,932 to 67,934
+  frames in each of three pairs of 20 s, as many as the class sent and entry 3 counted; the put-back
+  left the switch as at the start;
+- **the delay of a class's packets** (2026-11-29, the switch set as a strict class sets it, written for
+  the test) - a ping marked EF every 20 ms beside one TCP stream filling Port8, two runs each: at line
+  rate its median fell from 9.27 ms to 0.38 and 0.39, its 99th percentile from 11.4 and 14.6 ms to 4.8
+  and 3.5; at 100 Mbit/s from 7.5 ms to 0.45, and from 12.0 and 11.4 ms to 2.4 and 5.0; none lost. The
+  stream kept 94 Mbit/s at 100 Mbit/s either way, and at line rate 899.5 and 904.6 Mbit/s against 913.7
+  and 916.2 without the class, with about five times the retransmissions. Idle, the ping's median was
+  0.52 ms;
+- **a VLAN, the priority bits and IPv6** (2026-11-29, written for the test) - EF on a VLAN on Port8
+  matched entry 3 as untagged frames do, 500 frames into queue 7; priority bits of 5 with no entry at
+  all put 500 frames into queue 5, and of 0 into queue 0, so a VLAN's priority bits choose a queue
+  without the TCAM; and a key for IPv6's EF in entry 255, behind the vendor's 254, put 500 frames into
+  queue 7 and none of traffic class 0, the IPv4 and IPv6 keys not crossing. The classes stay IPv4
+  ([The switch's queues](#the-switchs-queues));
+- **one port at its limit, and the other ports** - on 2026-11-29 by TCP, Port8 held to 100 Mbit/s and
+  filled by two streams, beside a third stream out of Port6 that had 934 Mbit/s alone: with port 0's
+  pause on, Port6 had 5.3 to 257 Mbit/s with no class and 649 and 911 with a strict class; with the pause
+  off (a weight sequence written by os-xgs-npu's switch tool), 861 to 877. Without a limit, Port8 at line
+  rate: 617 and 856 with the pause on, 709 with it off. On 2026-11-30 by UDP, with os-xgs-npu's change:
+  a limit alone turned the pause off - port 0 then sent no pause frame, against 141 to 482 thousand a
+  window with 0.2.0-alpha.1.3 - and Port6 kept 515 to 517 Mbit/s of 516 sent and 912 to 916 of 928; the
+  strict class kept 99.65 to 100 % of its frames, against 90.8 and 93.8 % with the pause on at the higher
+  load. By UDP Port6 held with the pause on as well (516, and 917 to 923), so this way could not show
+  the TCP stall again. A weight sequence of 30 turns for queue 7 against 70 for queue 0, with the same
+  limit: queue 7 and queue 0 sent 30.0 to 30.1 against 69.9 to 70.0 of the frames in three windows,
+  entry 3 counting every frame of the class. And through Follow Firewall: Shaper, Port8's limit taken
+  from a pipe: the pause off, Port6 kept 99.3 to 99.98 % of its frames, and the class only 34.6 to 57.9
+  %, dropped in the host's pipe ([Following Firewall: Shaper](#following-firewall-shaper));
+- **a port's limit** - on 2026-11-29, 900 and 700 Mbit/s asked of Port8 through os-xgs-npu's switch
+  tool gave 892.5 and 699.0 Mbit/s by UDP (written by hand: 897.7 and 900.4, 696.7 and 699.8); one TCP
+  stream stayed 0.2 to 4.8 % under the limit. On 2026-11-30, with the pause off by os-xgs-npu's change:
+  900.6 and 900.8, 700.3 and 700.6 Mbit/s, within 0.1 %;
+- **two hours, a reconfigure and a reboot** - on 2026-11-29, a class's entry loaded by os-xgs-npu's
+  switch tool and read every 5 minutes for 2 h, 25 times: the entry, port 0's mode and Port8's
+  registers as set each time, and 20 EF frames into queue 7 each time; two reconfigures of Port8's
+  interface changed nothing; after a full reboot the boot hook set it all again 20 s after it started.
+  On 2026-11-30, with os-xgs-npu's change, which compares every register of the entry: as set in 25 of
+  25 reads over 2 h, the count of frames since the load starting at 0; after a full reboot it was set
+  again on the boot hook's third try, 99 s after it started.
+
+Recorded as found on the second XGS 3300: on 2026-11-29, in two windows of 60 s, entry 3 read as set in
+the registers then compared and counted not one frame of the class, while three later windows of the
+same steps classified; the cause was not found, and os-xgs-npu's change compares every register of the
+entry, which 2026-11-30's windows read as written. On 2026-11-30 the boot hook's first try after the
+reboot put its writes back without logging why, and its second was refused because the coprocessor
+rewrote one of the vendor's entries while it booted.
+
+The XGS 136's switch, on 2026-11-30 from 15:33 to 15:59 UTC (vendor version 21 on its coprocessor,
+OPNsense 26.7.9_1, os-xgs-npu 0.2.0-alpha.1.3), in short windows written by hand for the test: this
+plugin and os-xgs-npu write nothing there. The box's own host sent UDP for 15 s out of Port8 to the second
+XGS 3300, EF at 40 Mbit/s and DSCP 0 at 120 Mbit/s, about 214,280 frames, with a ping to F1 once a second
+beside it; the box was put back after it, and os-xgs-npu's `verify.sh` found 15 passed and 0 failed:
+
+- **its switch read** - every value used read three times alike, and the links unchanged; the TCAM, read
+  there for the first time, holds the vendor's entries laid out as on the XGS 3300, 3 and 255 free. A
+  single read of a counter came back with another read's data about one time in three, so each was read
+  three times;
+- **a class's mark into its queue** - entry 3 taking EF to queue 7, Port8 at about 96 Mbit/s: queue 7
+  sent 53,570 frames, every EF frame sent, as many as entry 3 counted; 84,707 frames of DSCP 0 were
+  dropped at Port8, and none before the switch; F1 answered 70 of 70 pings, each under 1 ms;
+- **one port at its limit with port 0's pause on, no class** - 131,852 of 214,284 frames left Port8
+  (61.4 %, about 95.8 Mbit/s); the switch dropped none, and the other 38.5 % were lost inside the
+  coprocessor, counted nowhere; F1, on the same uplink, lost 5 of 70 pings, with replies of 231 to 234
+  ms during the send. The same send with nothing written: F1 50 of 50, each under 1 ms. The second XGS
+  3300's stall of another port, seen here on F1;
+- **the ports meanwhile** - after the class's window, the network agent reported Port8 down for 4 min
+  27 s while the switch read its link up and the far end saw no change, and the host sent nothing on it;
+  a medium request through the driver brought it back, without a reboot. During a read-only check of
+  the TCAM after it, the agent reported F2's empty cage up for 3 min 10 s. Both are the shared bus of
+  os-xgs-npu #639 and #706, so the windows that would have followed were not run.
+
 Not tested: ~~the XGS 136;~~ IPv6 on an appliance; ~~`install.sh` and `uninstall.sh` on an appliance;~~ the
 page in a browser; of the second part, what the second XGS 3300 did not measure on 2026-11-19
 ([The switch's queues](#the-switchs-queues))~~ - os-xgs-npu turning port 0's pause off itself among it~~;
-~~and the third part on any appliance~~ and a real video call.
+~~and the third part on any appliance~~ and a real video call. Of the switch's queues: on the XGS 136,
+the class's window run twice more - not run once a port was reported down; a link that really goes
+down on Port8 - taking the port down administratively, on either appliance, kept the carrier, and a real
+loss needs the cable pulled at the box; and, with os-xgs-npu's change, a TCP stream out of another port
+beside a full port at its limit and the class's connections in hardware - both need receivers on the
+XGS 136.
 
 ## Installation
 

@@ -55,7 +55,12 @@ frames or in bytes is not in UMSD's source and not measured: a class of small pa
 large ones may get less of the port's bits than its share. A sequence of 105 turns was written and
 read back on the second XGS 3300 (2026-11-19), and its parts held only with port 0's pause off: 30
 against 20 turns shared a full port 59 to 41 then, 98 to 2 with it on. os-xgs-npu's switch tool turns
-the pause off whenever it writes a sequence, and puts it back when the sequence goes.
+the pause off whenever it writes a sequence, and puts it back when the sequence goes. It does so for a
+port's egress limit too (shaper_map.py) - an os-xgs-npu newer than 0.2.0-alpha.1.3; that one and the
+older ones leave the pause on with a limit alone: on the second XGS 3300 on 2026-11-29, a full Port8
+held to 100 Mbit/s with the pause on held back what the coprocessor sent out of the other ports as well,
+a stream out of Port6 falling from 934 Mbit/s to between 5.3 and 257, where with the pause off it kept
+861 to 877.
 """
 
 import re

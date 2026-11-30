@@ -28,7 +28,9 @@ WHAT THE SWITCH CAN TAKE (os-xgs-npu's switch_qos.py, measured on the XGS 3300; 
     a pipe without a mask - not one bandwidth for each address - and no rule before it on that interface
     and way: ipfw stops at the first rule that sends a packet to a pipe or a queue (one_pass), so a rule
     after another one sees only what that one leaves, not everything leaving the port - unless that one
-    sends into the same pipe, by another of its queues.
+    sends into the same pipe, by another of its queues. With a limit, os-xgs-npu's switch tool turns port
+    0's pause off, as with weights (an os-xgs-npu newer than 0.2.0-alpha.1.3): with the pause on, a port
+    full at its limit held back what the coprocessor sent to the other ports too (hardware.py).
 
 WHAT STAYS WITH THE HOST, always: the rule itself. OPNsense's Shaper is ipfw on the host, and
 os-xgs-npu keeps every connection an enabled Shaper rule names with the host, off the hardware
