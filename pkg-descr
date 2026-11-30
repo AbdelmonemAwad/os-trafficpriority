@@ -16,6 +16,11 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.2
+
+* Phase 0's measurements of the switch's queues, and how a followed limit
+  behaves
+
 1.0.1
 
 * Phase 2: classes in the switch's queues, minimums, and Firewall: Shaper
