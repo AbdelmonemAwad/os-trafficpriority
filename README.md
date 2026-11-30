@@ -317,8 +317,11 @@ runs and what it did.
   found; after a full reboot the boot hook set it all again; and turned off, the switch read as before,
   with nothing of the plugin's left;
 - **not measured yet** - ~~os-xgs-npu turning the pause off itself (for the runs above it was turned off
-  by hand),~~ a part from a Firewall: Shaper weight with the pause off, the other front ports while one
-  is full with the pause off, and whether the switch counts its turns in frames or in bytes. Measured
+  by hand),~~ a part from a Firewall: Shaper weight with the pause off, ~~the other front ports while one
+  is full with the pause off~~ (measured on 2026-11-29 with a limit on the full port: a stream out of
+  Port6 kept 861 to 877 Mbit/s beside a full Port8, see
+  [Following Firewall: Shaper](#following-firewall-shaper)), and whether the switch counts its turns in
+  frames or in bytes. Measured
   besides on 2026-11-19: pf's mark from a class into its queue - entry 3 counted 78,691 frames of a
   class's, and queue 7 sent 78,690 of them - and entry 255, behind the vendor's drop-all 254, counting
   79,086 of the other class's; and the weight sequence written, 105 turns, and read back.
@@ -349,7 +352,12 @@ host:
   way that sends into another pipe - ipfw stops at the first rule that sends a packet to a pipe or a
   queue, so a later rule sees only what that one leaves. The switch limits a port, all of it, in steps
   of 1 Mbit/s up to 100 Mbit/s and 10 Mbit/s up to 1 Gbit/s: the tab shows the step written - a pipe of
-  155 Mbit/s is 150 at the port;
+  155 Mbit/s is 150 at the port. With a limit, os-xgs-npu turns port 0's pause off, as with minimums - an
+  os-xgs-npu newer than 0.2.0-alpha.1.3; that one and the older ones leave it on with a limit alone. With
+  the pause on, a port full at its limit held back what the coprocessor sent to the other ports as well:
+  on the second XGS 3300 on 2026-11-29, Port8 held to 100 Mbit/s and filled by two TCP streams, a third
+  one out of Port6 fell from 934 Mbit/s to between 5.3 and 257 (649 and 911 with a strict class), and kept
+  861 to 877 with the pause off;
 - **with the host** - everything else, with why: a rule that matches no DSCP or more than one, a DSCP
   no class marks or pf alone marks, a rule on an interface outside the switch, a pipe's limit for one
   kind of traffic, the way in, a limit or a weight for each address, a scheduler that does not share by
