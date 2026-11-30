@@ -328,7 +328,10 @@ runs and what it did.
 
 Not on the XGS 136 yet: its switch is the same chip, but its network agent shares the bus, and the
 host's reads have taken ports down there (os-xgs-npu #639, #706), so os-xgs-npu only reads it, and the
-page says the queues are not applied on this model. Not on the XGS 2100, 2300 and 3100 either, which
+page says the queues are not applied on this model. On 2026-11-30 a class was written into the XGS
+136's switch by hand for a test: it classified every frame as on the XGS 3300, but the network agent
+reported a live port down and an empty one up meanwhile ([What is tested](#what-is-tested)), so the
+switch stays read only there. Not on the XGS 2100, 2300 and 3100 either, which
 nothing was run on: os-xgs-npu writes the XGS 3300's switch alone. Nor on the front ports on the
 coprocessor's own MACs (the XGS 3300's F1 and F2): they are not behind the switch.
 
@@ -670,12 +673,35 @@ entry, which 2026-11-30's windows read as written. On 2026-11-30 the boot hook's
 reboot put its writes back without logging why, and its second was refused because the coprocessor
 rewrote one of the vendor's entries while it booted.
 
+The XGS 136's switch, on 2026-11-30 from 15:33 to 15:59 UTC (vendor version 21 on its coprocessor,
+OPNsense 26.7.9_1, os-xgs-npu 0.2.0-alpha.1.3), in short windows written by hand for the test: this
+plugin and os-xgs-npu write nothing there. The box's own host sent UDP for 15 s out of Port8 to the second
+XGS 3300, EF at 40 Mbit/s and DSCP 0 at 120 Mbit/s, about 214,280 frames, with a ping to F1 once a second
+beside it; the box was put back after it, and os-xgs-npu's `verify.sh` found 15 passed and 0 failed:
+
+- **its switch read** - every value used read three times alike, and the links unchanged; the TCAM, read
+  there for the first time, holds the vendor's entries laid out as on the XGS 3300, 3 and 255 free. A
+  single read of a counter came back with another read's data about one time in three, so each was read
+  three times;
+- **a class's mark into its queue** - entry 3 taking EF to queue 7, Port8 at about 96 Mbit/s: queue 7
+  sent 53,570 frames, every EF frame sent, as many as entry 3 counted; 84,707 frames of DSCP 0 were
+  dropped at Port8, and none before the switch; F1 answered 70 of 70 pings, each under 1 ms;
+- **one port at its limit with port 0's pause on, no class** - 131,852 of 214,284 frames left Port8
+  (61.4 %, about 95.8 Mbit/s); the switch dropped none, and the other 38.5 % were lost inside the
+  coprocessor, counted nowhere; F1, on the same uplink, lost 5 of 70 pings, with replies of 231 to 234
+  ms during the send. The same send with nothing written: F1 50 of 50, each under 1 ms. The second XGS
+  3300's stall of another port, seen here on F1;
+- **the ports meanwhile** - after the class's window, the network agent reported Port8 down for 4 min
+  27 s while the switch read its link up and the far end saw no change, and the host sent nothing on it;
+  a medium request through the driver brought it back, without a reboot. During a read-only check of
+  the TCAM after it, the agent reported F2's empty cage up for 3 min 10 s. Both are the shared bus of
+  os-xgs-npu #639 and #706, so the windows that would have followed were not run.
+
 Not tested: ~~the XGS 136;~~ IPv6 on an appliance; ~~`install.sh` and `uninstall.sh` on an appliance;~~ the
 page in a browser; of the second part, what the second XGS 3300 did not measure on 2026-11-19
 ([The switch's queues](#the-switchs-queues))~~ - os-xgs-npu turning port 0's pause off itself among it~~;
-~~and the third part on any appliance~~ and a real video call. Of the switch's queues: the XGS 136's
-switch in short windows - the XGS 136 stopped answering on its management link on 2026-11-30 after
-another test's reboot, and why can be read only on its console or at the box; a link that really goes
+~~and the third part on any appliance~~ and a real video call. Of the switch's queues: on the XGS 136,
+the class's window run twice more - not run once a port was reported down; a link that really goes
 down on Port8 - taking the port down administratively, on either appliance, kept the carrier, and a real
 loss needs the cable pulled at the box; and, with os-xgs-npu's change, a TCP stream out of another port
 beside a full port at its limit and the class's connections in hardware - both need receivers on the
