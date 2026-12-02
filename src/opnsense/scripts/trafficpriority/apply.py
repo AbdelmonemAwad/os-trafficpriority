@@ -264,6 +264,7 @@ def main(argv):
         return 1 if status == 'failed' else 0
     if argv:
         print('usage: apply.py [clear | plan]', file=sys.stderr)
+        print('apply.py, from os-trafficpriority (https://github.com/AbdelmonemAwad/os-trafficpriority)', file=sys.stderr)
         return 64
     out = apply()
     print(json.dumps(out))
