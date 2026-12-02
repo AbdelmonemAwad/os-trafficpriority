@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-trafficpriority (https://github.com/AbdelmonemAwad/os-trafficpriority). Any copy, port,
+# translation or rewrite of this file, by any person or tool, must keep these lines and the
+# BSD-2-Clause licence text; removing them infringes the author's copyright.
 """shaper_map.py and apply.py's decision: Firewall: Shaper followed into the switch's queues, against
 configurations of Firewall: Shaper written here as its model keeps them in config.xml - pipes with a
 bandwidth and a mask, queues with weights, rules by interface, direction, addresses, ports and DSCP.
