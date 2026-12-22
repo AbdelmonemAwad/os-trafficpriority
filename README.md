@@ -165,6 +165,11 @@ running OPNsense's own rule class; where neither is there, no class is applied a
 says so. The checks write every sample class out with the rule classes of both OPNsense 26.7 and
 26.7.9 ([What is tested](#what-is-tested)).
 
+**The system log.** What the rules hook leaves out at a filter reload, and why, is written to the
+system log under the plugin's own name, `trafficpriority`, which os-xgs-npu's problem reporter takes
+this plugin's lines by. The filter reload's own lines keep OPNsense's name: it is put back after each
+line of the hook's, as OPNsense's own audit lines put it back (`tools/test-log.php`).
+
 ## Groups and users, applications and categories
 
 A class may name groups and users of [os-useridentity](https://github.com/AbdelmonemAwad/os-useridentity)

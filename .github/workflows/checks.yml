@@ -89,6 +89,12 @@ jobs:
       - name: The rules hook, with OPNsense 26.7.9's classes
         run: OPNSENSE_CORE=core-26.7.9/src php tools/test-rules.php
 
+      # The name the rules hook's lines carry in the system log: the plugin's own, "trafficpriority", which
+      # os-xgs-npu's problem reporter takes them by, and the filter reload's own, OPNsense's, put back after
+      # each line. PHP's log functions stood in for; one debug line from the test reaches the runner's log.
+      - name: The rules hook's lines in the system log under the plugin's own name
+        run: php tools/test-log.php
+
       # What the model refuses at the save - a class the hook would not write, read whole when any
       # field of it changed - and what the page's API answers, with stand-ins for OPNsense's MVC base.
       - name: The model and the page's API, with OPNsense 26.7's classes

@@ -32,6 +32,7 @@ tools/test-apply.py export-ignore
 tools/test-fields.php export-ignore
 tools/test-hardware.py export-ignore
 tools/test-install.py export-ignore
+tools/test-log.php export-ignore
 tools/test-mvc.php export-ignore
 tools/test-page.py export-ignore
 tools/test-rules.php export-ignore
