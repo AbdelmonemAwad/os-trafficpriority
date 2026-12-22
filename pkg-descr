@@ -16,6 +16,12 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.4
+
+* Marking.php: the rules hook's lines in the system log under the plugin's
+  own name
+* Wording: self-update.py states signing without naming a person
+
 1.0.3
 
 * Every source file names where it comes from and carries the project's
