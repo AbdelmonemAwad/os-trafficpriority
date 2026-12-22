@@ -16,6 +16,15 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.4
+
+* What the rules hook leaves out at a filter reload, and why, is written
+  to the system log under the plugin's own name, trafficpriority, where
+  os-xgs-npu's problem reports take it; the reload's own lines keep
+  OPNsense's name
+* Comments only: how a release is signed, said in self-update.py without
+  naming a person; the updates work as before
+
 1.0.3
 
 * Every source file names where it comes from and carries the project's
