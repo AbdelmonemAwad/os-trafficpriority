@@ -115,9 +115,18 @@ class Marking
 
     /* where log() writes: the system log, or what a test puts here, function ($priority, $message) */
     public static $log = null;
+    /* the program name log()'s lines carry in the system log: the plugin's own, which os-xgs-npu's
+       problem reporter takes this plugin's lines by. The filter reload that runs the rules hook logs
+       under OPNsense's name, which every other part of OPNsense shares */
+    const LOG_TAG = 'trafficpriority';
 
     /**
      * A line for the system log, as the rules hook says what it left out and why.
+     *
+     * Written under LOG_TAG, and the filter reload's own name put back afterwards with config.inc's
+     * reopenlog(), as OPNsense's auth.inc does, so that the reload's lines after the hook keep their
+     * name. Without reopenlog(), outside OPNsense, the log is closed instead and the next line opens it
+     * under the program's default name.
      */
     public static function log($priority, $message)
     {
@@ -125,7 +134,13 @@ class Marking
             call_user_func(self::$log, $priority, $message);
             return;
         }
+        openlog(self::LOG_TAG, LOG_ODELAY, LOG_DAEMON);
         syslog($priority, $message);
+        if (function_exists('reopenlog')) {
+            reopenlog();
+        } else {
+            closelog();
+        }
     }
 
     /**

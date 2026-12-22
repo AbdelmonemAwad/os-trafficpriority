@@ -45,6 +45,26 @@ use OPNsense\TrafficPriority\Hardware;
 use OPNsense\TrafficPriority\Marking;
 use OPNsense\TrafficPriority\Sources;
 
+/*
+ * A line of the hook's for the system log where the hook cannot go on: through Marking::log(), under
+ * the plugin's own name (Marking::LOG_TAG), and written the same way here where Marking itself could
+ * not be loaded, so that the reason still reaches the log and the filter reload still goes on.
+ */
+function trafficpriority_log($priority, $message)
+{
+    try {
+        Marking::log($priority, $message);
+    } catch (\Throwable $e) {
+        openlog('trafficpriority', LOG_ODELAY, LOG_DAEMON);
+        syslog($priority, $message);
+        if (function_exists('reopenlog')) {
+            reopenlog();
+        } else {
+            closelog();
+        }
+    }
+}
+
 function trafficpriority_firewall(Plugin $fw)
 {
     global $config;
@@ -68,7 +88,7 @@ function trafficpriority_firewall(Plugin $fw)
         $clearing = Hardware::switchInUse() ? Hardware::clearing(Hardware::dscps($classes), $key) : [];
         $classes = Marking::ordered($classes);
     } catch (\Throwable $e) {
-        syslog(LOG_ERR, 'Traffic Priority: no class applied: ' . $e->getMessage());
+        trafficpriority_log(LOG_ERR, 'Traffic Priority: no class applied: ' . $e->getMessage());
         return;
     }
 
