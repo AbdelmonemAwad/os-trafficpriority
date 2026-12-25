@@ -30,27 +30,28 @@
 
 Priority for chosen traffic - voice, games, the firewall's own management. The goal is strict priority where that traffic actually flows, in the queues of an XGS appliance's coprocessor and switch, which forwarded traffic never leaves. The first part marks the chosen connections with a DSCP, through pf; the second, on an XGS 3300 with os-xgs-npu, gives the first two DSCPs a queue of their own in the switch - strict, or weighted with a guaranteed minimum - setting the DSCP of every other IPv4 connection to 0 meanwhile, and follows Firewall: Shaper into the switch where the switch can do what a rule does; the third chooses connections by who opens them and what they go to - groups and users of os-useridentity, applications and categories of os-appcontrol - through those plugins' own tables.
 
-> ~~**Planned - nothing here runs yet.** This repository was opened on 2026-10-22 to hold
-> Traffic Priority as a plugin of its own. No code has been written or moved into it, and there is no
-> release.~~
+> **1.0.4, the latest release (2026-12-22):** what the rules hook leaves out at a filter reload, and
+> why, is written to the system log under the plugin's own name, `trafficpriority`
+> ([How a class marks its connections](#how-a-class-marks-its-connections)). 1.0.3 (2026-12-20) changed
+> comments and usage lines only; 1.0.2 (2026-11-30) added phase 0's measurements of the switch's queues
+> and the notes on a limit followed from Firewall: Shaper, with nothing the plugin writes changed.
 >
-> ~~**Written, not released (2026-11-17).**~~ **1.0.0, the first release (2026-11-18).** The first part is here: classes of connections, each
+> **1.0.0, the first release (2026-11-18).** The first part is here: classes of connections, each
 > marked with a DSCP by pf. Tried the same day on a lab appliance, an XGS 3300; what was run is under
 > [What is tested](#what-is-tested).
 >
-> ~~**The second part, written, not released (2026-11-19):**~~ **The second part, merged 2026-11-20
-> ([#5](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/5)), ~~not released~~ released in 1.0.1 (2026-11-20):** the switch's
-> queues, a minimum for a class, and Firewall: Shaper followed. It needs os-xgs-npu's switch tool
-> (`switch_qos.py`, ~~in os-xgs-npu's pull request of the same day~~ in os-xgs-npu's main since
-> 2026-11-20, [os-xgs-npu#1201](https://github.com/AbdelmonemAwad/os-xgs-npu/pull/1201)). Both ran on
-> the second XGS 3300 on 2026-11-19: what was measured there is said below, and what was not;
-> os-xgs-npu turning port 0's pause off itself, which the minimums need, ~~has not run on an appliance
-> yet~~ ran there too, through this plugin's Apply and after a full reboot.
+> **The second part, merged 2026-11-20 ([#5](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/5)),
+> released in 1.0.1 (2026-11-20):** the switch's queues, a minimum for a class, and Firewall: Shaper
+> followed. It needs os-xgs-npu's switch tool (`switch_qos.py`, in os-xgs-npu since 0.2.0-alpha.1,
+> [os-xgs-npu#1201](https://github.com/AbdelmonemAwad/os-xgs-npu/pull/1201)). Both ran on the second XGS
+> 3300 on 2026-11-19: what was measured there is said below, and what was not; os-xgs-npu turning port
+> 0's pause off itself, which the minimums need, ran there too, through this plugin's Apply and after a
+> full reboot.
 >
-> ~~**The third part, written, not released (2026-11-20):**~~ **The third part, released in 1.0.1 (2026-11-20):** a class's groups and users, of os-useridentity,
+> **The third part, released in 1.0.1 (2026-11-20):** a class's groups and users, of os-useridentity,
 > and applications and categories, of os-appcontrol, as those plugins' pf tables - read here, never
-> written. ~~It has not run on an appliance yet: its checks ran away from one.~~ It ran on the second XGS
-> 3300, the XGS 136 and a plain OPNsense the same day: what was run is under [What is tested](#what-is-tested).
+> written. It ran on the second XGS 3300, the XGS 136 and a plain OPNsense the same day: what was run
+> is under [What is tested](#what-is-tested).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#how-a-class-marks-its-connections">How a class marks its connections</a> &middot; <a href="#groups-and-users-applications-and-categories">Groups and users, applications and categories</a> &middot; <a href="#the-switchs-queues">The switch's queues</a> &middot; <a href="#following-firewall-shaper">Following Firewall: Shaper</a> &middot; <a href="#on-a-sophos-xgs">On a Sophos XGS</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
@@ -334,12 +335,10 @@ runs and what it did.
   rate, for 1 to 4 % of the rate and more retransmissions; strict classes alone left the pause as
   found; after a full reboot the boot hook set it all again; and turned off, the switch read as before,
   with nothing of the plugin's left;
-- **not measured yet** - ~~os-xgs-npu turning the pause off itself (for the runs above it was turned off
-  by hand),~~ a part from a Firewall: Shaper weight with the pause off, ~~the other front ports while one
-  is full with the pause off~~ (measured on 2026-11-29 with a limit on the full port: a stream out of
-  Port6 kept 861 to 877 Mbit/s beside a full Port8, see
-  [Following Firewall: Shaper](#following-firewall-shaper)), and whether the switch counts its turns in
-  frames or in bytes. Measured
+- **not measured yet** - a part from a Firewall: Shaper weight with the pause off, and whether the
+  switch counts its turns in frames or in bytes. The other front ports while one is full with the pause
+  off were measured on 2026-11-29, with a limit on the full port: a stream out of Port6 kept 861 to 877
+  Mbit/s beside a full Port8 (see [Following Firewall: Shaper](#following-firewall-shaper)). Measured
   besides on 2026-11-19: pf's mark from a class into its queue - entry 3 counted 78,691 frames of a
   class's, and queue 7 sent 78,690 of them - and entry 255, behind the vendor's drop-all 254, counting
   79,086 of the other class's; and the weight sequence written, 105 turns, and read back.
@@ -373,12 +372,12 @@ host:
   way that sends into another pipe - ipfw stops at the first rule that sends a packet to a pipe or a
   queue, so a later rule sees only what that one leaves. The switch limits a port, all of it, in steps
   of 1 Mbit/s up to 100 Mbit/s and 10 Mbit/s up to 1 Gbit/s: the tab shows the step written - a pipe of
-  155 Mbit/s is 150 at the port. With a limit, os-xgs-npu turns port 0's pause off, as with minimums - an
-  os-xgs-npu newer than 0.2.0-alpha.1.3; that one and the older ones leave it on with a limit alone. With
-  the pause on, a port full at its limit held back what the coprocessor sent to the other ports as well:
-  on the second XGS 3300 on 2026-11-29, Port8 held to 100 Mbit/s and filled by two TCP streams, a third
-  one out of Port6 fell from 934 Mbit/s to between 5.3 and 257 (649 and 911 with a strict class), and kept
-  861 to 877 with the pause off;
+  155 Mbit/s is 150 at the port. With a limit, os-xgs-npu turns port 0's pause off, as with minimums -
+  os-xgs-npu 0.2.0-alpha.2 and later; 0.2.0-alpha.1.3 and the older ones leave it on with a limit alone.
+  With the pause on, a port full at its limit held back what the coprocessor sent to the other ports as
+  well: on the second XGS 3300 on 2026-11-29, Port8 held to 100 Mbit/s and filled by two TCP streams, a
+  third one out of Port6 fell from 934 Mbit/s to between 5.3 and 257 (649 and 911 with a strict class),
+  and kept 861 to 877 with the pause off;
 - **with the host** - everything else, with why: a rule that matches no DSCP or more than one, a DSCP
   no class marks or pf alone marks, a rule on an interface outside the switch, a pipe's limit for one
   kind of traffic, the way in, a limit or a weight for each address, a scheduler that does not share by
@@ -427,24 +426,26 @@ stays counted while it is open.
 
 ## Not yet, and why
 
-- **os-xgs-npu turning port 0's pause off itself** - the switch's queues were written on 2026-11-19,
-  with os-xgs-npu's switch tool, and run on the second XGS 3300 the same day; the minimums held there
-  once port 0's pause was turned off by hand ([The switch's queues](#the-switchs-queues)), and the
-  switch tool now turns it off itself while it writes weights - ~~not yet run on an appliance~~ run on the
-  second XGS 3300 the same day through this plugin's Apply ([The switch's queues](#the-switchs-queues)). Measured
-  before them, on the second XGS 3300 on 2026-11-17, with a switch entry written for the test and
-  taken away after: EF from the coprocessor in queue 7, TCP at line rate. A stream marked EF took 922
-  to 931 Mbit/s and left an unmarked one 0 to 16, against 370 to 564 each without the entry; the two
-  together stayed at 928 to 941 Mbit/s in every run. So a class for a bulk stream would starve the
-  rest, and a minimum is what protects them. The runs, photographed:
-  [a4-2026-11-17.png](docs/images/measurements/a4-2026-11-17.png). To be measured with these classes:
-  a part from a Firewall: Shaper weight, ~~a pipe's limit at the port~~ (measured on 2026-11-30,
-  [Following Firewall: Shaper](#following-firewall-shaper)).
-- **the XGS 136, and installing and removing on an appliance** - on 2026-11-17 the rules pfctl
-  loads, the mark in hardware with a class's match rule, Marked now and a refusal were tried on an
-  XGS 3300, with this branch's files where the installer puts them ([What is tested](#what-is-tested)).
-  Not yet on the XGS 136, where only a normalization rule's mark was measured in hardware; nor
-  `install.sh` and `uninstall.sh` run on an appliance, nor the page photographed in a browser.
+- **a part from a Firewall: Shaper weight** - the switch's queues were written on 2026-11-19, with
+  os-xgs-npu's switch tool, and run on the second XGS 3300 the same day; the minimums held there once
+  port 0's pause was turned off by hand ([The switch's queues](#the-switchs-queues)), and the switch
+  tool turns it off itself while it writes weights - run on the second XGS 3300 the same day through
+  this plugin's Apply ([The switch's queues](#the-switchs-queues)). Measured before them, on the second
+  XGS 3300 on 2026-11-17, with a switch entry written for the test and taken away after: EF from the
+  coprocessor in queue 7, TCP at line rate. A stream marked EF took 922 to 931 Mbit/s and left an
+  unmarked one 0 to 16, against 370 to 564 each without the entry; the two together stayed at 928 to 941
+  Mbit/s in every run. So a class for a bulk stream would starve the rest, and a minimum is what
+  protects them. The runs, photographed:
+  [a4-2026-11-17.png](docs/images/measurements/a4-2026-11-17.png). To be measured with these classes: a
+  part from a Firewall: Shaper weight; a pipe's limit at the port was measured on 2026-11-30
+  ([Following Firewall: Shaper](#following-firewall-shaper)).
+- **page in a browser** - not photographed yet. On 2026-11-17 the rules pfctl loads, the mark in
+  hardware with a class's match rule, Marked now and a refusal were tried on an XGS 3300, with the
+  first part's files where the installer puts them. The XGS 136 followed on 2026-11-20 - a class's rule
+  from a user's table marking the replies of the user's downloads, and the removal leaving none of its
+  rules - and the second XGS 3300 on 2026-11-29 and 2026-11-30, the plugin installed as a user installs
+  it ([What is tested](#what-is-tested)). A class's mark in hardware is not measured on the XGS 136, where
+  only a normalization rule's was.
 - **the firewall's own outgoing connections** - a class matches where connections come in, so a
   connection the firewall opens itself (its own DNS queries, say) is not marked; one opened to it -
   the GUI, SSH - is, both ways.
@@ -460,13 +461,9 @@ stays counted while it is open.
   first on one interface was not checked. The Set DSCP help says so.
 - **IPv6 in hardware** - see above: a marked IPv6 connection stays with the host.
 - **the XGS 136's switch** - only read by os-xgs-npu, for the reasons above; the page says so.
-- **groups and users, applications and categories on an appliance** - ~~written on 2026-11-20 and run in
-  the checks alone, not yet on an appliance~~ run on 2026-11-20 on the second XGS 3300, the XGS 136 and a
-  plain OPNsense ([What is tested](#what-is-tested)); left: a real video call. ~~neither the classes' rules on the tables os-useridentity
-  and os-appcontrol fill there, nor the two tests their part of the plan sets - a video call and a large
-  download on one port, the call in the high queue; two users on two devices, a high class for one, its
-  share under load higher and its minimum kept. The call is to be run both ways: to a server already in
-  the application's table, and as a first call to a server new to it, which stays unmarked.~~
+- **a real video call** - groups and users, applications and categories ran on 2026-11-20 on the
+  second XGS 3300, the XGS 136 and a plain OPNsense ([What is tested](#what-is-tested)); a real video
+  call has not run yet.
 - **the first call to a server new to an application's table** - not marked, for its whole life, and no
   more is the first after an Expire (above). pf fixes a connection's mark when it opens and has no way to
   change it after; only cutting the connection would, and nothing here cuts one. What would mark it is
@@ -484,9 +481,10 @@ stays counted while it is open.
 
 ## What is tested
 
-On 2026-11-17, from this branch - on a lab appliance first, then the checks:
+On 2026-11-17, from the first part's branch ([#3](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/3), which became 1.0.0) - on a lab appliance first, then the checks, whose counts below are
+main's, last run in the repository's checks on 2026-12-22 at 3bccf5d4:
 
-- **on an XGS 3300** - the second of the lab's, with OPNsense 26.7.9_1 and os-xgs-npu's main, this
+- **on an XGS 3300** - the second of the lab's, with OPNsense 26.7.9_1 and os-xgs-npu's main, that
   branch's files where the installer puts them, at 12:14 UTC: a class on F2 marking UDP to an
   address of the XGS 136, port 5321, with EF. pf held its rule, `match in on <F2> inet proto udp from
   any to <that address> port = 5321 set ( tos 0xb8 )`. UDP at 50 Mbit/s for 40 s from a machine on
@@ -497,17 +495,20 @@ On 2026-11-17, from this branch - on a lab appliance first, then the checks:
   photographed: [dscp-2026-11-17.png](docs/images/measurements/dscp-2026-11-17.png). The same test
   had found Marked now at 0 during a marked run - pfctl prints every marked state `set-tos 0x00` -
   and the count now reads only that a mark is set;
-- **the rules** - `tools/test-rules.php`, ~~182~~ 183 checks, run with OPNsense's own Plugin, FilterRule, Rule
-  and Util of every release from 26.7 to 26.7.9, from opnsense/core's tags, and of opnsense/core's
-  main branch of that day, under PHP 8.5. For sample classes it checks the line OPNsense
-  writes - match, in, never quick, no state, no reply-to, the DSCP's ECN bits clear, the label -
-  against pfctl's grammar; one rule per interface and IP version; priority 0 ahead of OPNsense's own;
-  the sequence's order, an unreadable one first; no rule, and the reason in the log, for an address
-  pair of two versions, a port without TCP or UDP, an interface or address field it cannot read, a
-  port holding a line break, an alias of addresses or a range the wrong way round, a description
-  ending in a backslash, a class that narrows nothing, a DSCP out of range, 0 to match, a class
-  without an ID; nothing while off, the default; a rule OPNsense refuses leaving the reload and the
-  other classes alone; and the key each release writes the mark with;
+- **the rules** - `tools/test-rules.php`, 183 checks, run with OPNsense's own Plugin, FilterRule, Rule
+  and Util of every release from 26.7 to 26.7.9, from opnsense/core's tags, and of opnsense/core's main
+  branch of that day, under PHP 8.5; in the checks, with those of 26.7 and 26.7.9. For sample classes it
+  checks the line OPNsense writes - match, in, never quick, no state, no reply-to, the DSCP's ECN bits
+  clear, the label - against pfctl's grammar; one rule per interface and IP version; priority 0 ahead of
+  OPNsense's own; the sequence's order, an unreadable one first; no rule, and the reason in the log, for
+  an address pair of two versions, a port without TCP or UDP, an interface or address field it cannot
+  read, a port holding a line break, an alias of addresses or a range the wrong way round, a description
+  ending in a backslash, a class that narrows nothing, a DSCP out of range, 0 to match, a class without
+  an ID; nothing while off, the default; a rule OPNsense refuses leaving the reload and the other
+  classes alone; and the key each release writes the mark with;
+- **system log** (since 1.0.4) - `tools/test-log.php`, 11 checks: the hook's lines under the
+  plugin's own name, `trafficpriority`, the filter reload's own name put back after each, the hook's
+  own fallback where Marking cannot be loaded, and the name held to OPNsense's syslog-ng filters;
 - **the model and the page's API** - `tools/test-mvc.php`, 82 checks, with stand-ins for OPNsense's
   MVC base: each of those refusals at the save, on the field it concerns, a class read whole when
   any field of it changed, and the message of OPNsense's own field type kept where it gave one; the
@@ -573,7 +574,7 @@ On 2026-11-17, from this branch - on a lab appliance first, then the checks:
   is listed in `source.json`. The first part's have their Arabic in opnsense-arabic (pull request
   [#80](https://github.com/AbdelmonemAwad/opnsense-arabic/pull/80), merged 2026-11-18), and the second
   part's (pull request [#86](https://github.com/AbdelmonemAwad/opnsense-arabic/pull/86), merged
-  2026-11-20); 47 of the third part's have none yet: `tools/check-strings.py` lists them;
+  2026-11-20), and since then the third part's: all 240 have their Arabic there;
 - **the installation** - `tools/test-install.py`, 36 checks: `install/install.sh`,
   `install/uninstall.sh`, the package's `post-install.sh` and `post-deinstall.sh`, and
   `place-menu.sh`, run in a temporary root with stand-ins for `service`, `configctl` and `pfctl` -
@@ -584,7 +585,8 @@ On 2026-11-17, from this branch - on a lab appliance first, then the checks:
   whatever the put-back did;
 - **the rest of the checks** - every installed file removed by the uninstaller
   (`tools/check-uninstall.sh`), `php -l`, `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing
-  private, no Arabic in the code, the page kit.
+  private, no Arabic in the code, every source file's SPDX, copyright and origin lines, `contract.json`
+  against OPNsense's core, the page kit.
 
 30 behaviours those tests cover were taken out in turn, on a copy, and the tests failed on each.
 Later that day a review's fixes, and the behaviours newly tested, were taken out the same way, 75
@@ -595,9 +597,11 @@ with it. On 2026-11-20 the third part's review fixes were checked the same way: 
 code before the fixes, failed on each - and pass on it now.
 
 On the appliances and a plain OPNsense, the same day, after one review and one round of its fixes, from
-this branch, as a user meets it - the second XGS 3300 with os-xgs-npu's main of the day (743c45a9, its switch
-tool), os-useridentity's and os-appcontrol's mains, the bench VM sending through it to the XGS 136 behind
-Port8; the XGS 136 itself; and a plain OPNsense in qemu without os-xgs-npu - each put back as found after it:
+the third part's branch ([#8](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/8)), as a user meets it - the second XGS 3300 with os-xgs-npu's main of the day (at the merge of
+[os-xgs-npu#1202](https://github.com/AbdelmonemAwad/os-xgs-npu/pull/1202), with its switch tool),
+os-useridentity's and os-appcontrol's mains, the bench VM sending through it to the XGS 136 behind
+Port8; the XGS 136 itself; and a plain OPNsense in qemu without os-xgs-npu - each put back as found
+after it:
 
 - **a call to a server already in Zoom's table** (Port8 at 100 Mbit/s by a Firewall: Shaper pipe, a class
   for Zoom marked EF): the call at 40.0 Mbit/s with nothing lost beside 120 Mbit/s of download, queue 7 and
@@ -622,18 +626,20 @@ Port8; the XGS 136 itself; and a plain OPNsense in qemu without os-xgs-npu - eac
   user's class makes no rule and the page and the log say why; with it, the rule marked the user's frames
   and no other device's; the removal ended 0.
 
-Found by that lab and fixed in this branch (aab95bc): OPNsense's legacy parser reads every element named as
-one of its list tags - alias among them, for Firewall: Aliases - as a list, so the rules hook read each
-group's and user's table as none and every class naming them made no rule, while the page, which reads
-config.xml itself, showed the tables. A list of one is now taken as its text, and `tools/test-rules.php`
-holds the case. Recorded as found: User Identity switched off and on again within one minute leaves
-os-xgs-npu's cut list nothing to add (its runs are a minute apart), so a connection opened in those
-seconds keeps its first marking until it ends.
+Found by that lab and fixed in [#8](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/8) before
+its merge: OPNsense's legacy parser reads every element named as one of its list tags - alias among
+them, for Firewall: Aliases - as a list, so the rules hook read each group's and user's table as none
+and every class naming them made no rule, while the page, which reads config.xml itself, showed the
+tables. A list of one is now taken as its text, and `tools/test-rules.php` holds the case. Recorded as
+found: User Identity switched off and on again within one minute leaves os-xgs-npu's cut list nothing to
+add (its runs are a minute apart), so a connection opened in those seconds keeps its first marking until
+it ends.
 
 The switch's queues, measured on the second XGS 3300 (vendor version 22 on its coprocessor) with OPNsense
 26.7.9_1 - on 2026-11-29 from 16:40 to 19:58 UTC with this plugin's 1.0.1 and os-xgs-npu 0.2.0-alpha.1.3,
-and on 2026-11-30 from 03:50 to 06:50 UTC with this branch and os-xgs-npu's change that turns port 0's
-pause off with a limit, not yet released, each installed as a user installs it. The bench VM sent
+and on 2026-11-30 from 03:50 to 06:50 UTC with the branch of [#9](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/9) and os-xgs-npu's change that turns port 0's
+pause off with a limit ([os-xgs-npu#1241](https://github.com/AbdelmonemAwad/os-xgs-npu/pull/1241),
+released since in 0.2.0-alpha.2), each installed as a user installs it. The bench VM sent
 through it to the XGS 136 behind Port8 and Port6; the box was put back after each day, and os-xgs-npu's
 `verify.sh` found 10 passed and 0 failed both times:
 
@@ -642,7 +648,7 @@ through it to the XGS 136 behind Port8 and Port6; the box was put back after eac
   losing 21 to 51 of 35,712 datagrams; queue 7 sent 35,727 to 35,729 frames, as many as entry 3
   counted; the driver's receive counter rose by 342 to 382 frames only, so the connections stayed in
   hardware; and a sender's own EF on another stream was set to 0. Switched off and applied, the switch
-  read as found. On 2026-11-30, from this branch, by the page's Apply: queue 7 sent 67,932 to 67,934
+  read as found. On 2026-11-30, from that branch, by the page's Apply: queue 7 sent 67,932 to 67,934
   frames in each of three pairs of 20 s, as many as the class sent and entry 3 counted; the put-back
   left the switch as at the start;
 - **the delay of a class's packets** (2026-11-29, the switch set as a strict class sets it, written for
@@ -715,10 +721,9 @@ beside it; the box was put back after it, and os-xgs-npu's `verify.sh` found 15 
   the TCAM after it, the agent reported F2's empty cage up for 3 min 10 s. Both are the shared bus of
   os-xgs-npu #639 and #706, so the windows that would have followed were not run.
 
-Not tested: ~~the XGS 136;~~ IPv6 on an appliance; ~~`install.sh` and `uninstall.sh` on an appliance;~~ the
-page in a browser; of the second part, what the second XGS 3300 did not measure on 2026-11-19
-([The switch's queues](#the-switchs-queues))~~ - os-xgs-npu turning port 0's pause off itself among it~~;
-~~and the third part on any appliance~~ and a real video call. Of the switch's queues: on the XGS 136,
+Not tested: IPv6 on an appliance; the page in a browser; of the second part, what the second XGS 3300
+did not measure on 2026-11-19 ([The switch's queues](#the-switchs-queues)); and a real video call. Of
+the switch's queues: on the XGS 136,
 the class's window run twice more - not run once a port was reported down; a link that really goes
 down on Port8 - taking the port down administratively, on either appliance, kept the carrier, and a real
 loss needs the cable pulled at the box; and, with os-xgs-npu's change, a TCP stream out of another port
