@@ -11,7 +11,7 @@
 # the author's copyright.
 #
 PLUGIN_NAME=		trafficpriority
-PLUGIN_VERSION=		1.0.4
+PLUGIN_VERSION=		1.0.5
 PLUGIN_COMMENT=		Priority classes that mark chosen connections with a DSCP
 PLUGIN_MAINTAINER=	eg2@live.com
 
