@@ -16,6 +16,17 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.5
+
+* A self-check at boot and after every update of OPNsense or of the
+  plugin. Where OPNsense no longer writes the rules that set the DSCP of
+  each class as the plugin needs, a line in the log and one in
+  OPNsense's status say so. It switches nothing off, and the marks and
+  the switch's queues stay as they are
+* What the self-check cannot look at for a while, as in the middle of an
+  update, is looked at again an hour later; after three hours of that it
+  has failed
+
 1.0.4
 
 * What the rules hook leaves out at a filter reload, and why, is written
