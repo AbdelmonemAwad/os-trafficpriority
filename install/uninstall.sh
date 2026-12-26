@@ -29,6 +29,17 @@ if [ -f "${Q}" ] && grep -q '"owner": "os-trafficpriority"' "${Q}"; then
     rm -f "${Q}"
     echo "the switch's settings file of Traffic Priority removed"
 fi
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[t]rafficpriority/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-trafficpriority-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-trafficpriority-selfcheck \
+    /usr/local/etc/cron.d/trafficpriority-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/TrafficPrioritySelfCheckStatus.php
+# selfcheck: end
+
 rm -rf /var/db/os-trafficpriority
 
 # the rules hook first, so the reload below is one without it

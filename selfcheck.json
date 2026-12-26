@@ -1,0 +1,35 @@
+{
+ "selfcheck": 1,
+ "plugin": "os-trafficpriority",
+ "scripts": "trafficpriority",
+ "tag": "trafficpriority",
+ "title": "Traffic Priority",
+ "location": "/ui/trafficpriority",
+ "status": "TrafficPrioritySelfCheck",
+ "parts": {
+  "marks": {
+   "name": "the DSCP marks",
+   "label": "DSCP marks",
+   "warn": true,
+   "off": "Nothing is switched off: the classes' marks and the switch's queues stay as they are.",
+   "looks": "The classes' match rules as OPNsense's own classes write them (each still on an interface, with its addresses, its ports, its set-tos and its DSCP to match, and not every one of them written commented out), and the firewall classes and configd actions they use."
+  }
+ },
+ "contract": {
+  "classes:OPNsense\\Firewall\\Plugin": "marks",
+  "classes:OPNsense\\Firewall\\FilterRule": "marks",
+  "classes:OPNsense\\Firewall\\Util": "marks",
+  "configd:filter reload skip_alias": "marks"
+ },
+ "skip": [
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_bootgrid_table.volt",
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_form.volt"
+ ],
+ "firewall": {
+  "part": "marks",
+  "marker": "Traffic Priority: ",
+  "function": "trafficpriority_firewall"
+ },
+ "models": ["OPNsense\\TrafficPriority\\TrafficPriority"]
+}
