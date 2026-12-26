@@ -16,6 +16,11 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.5
+
+* Self-check at boot and after updates: a warning where the DSCP marks may
+  not hold
+
 1.0.4
 
 * What the rules hook leaves out at a filter reload, and why, is written
