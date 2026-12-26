@@ -768,6 +768,34 @@ key in `release-keys/`), only forward, by the `install/install.sh` it carries. N
 
 It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where pf alone marks the connections and the page says so.
 
+<!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
+
+## Self-check
+
+At boot, after every update of OPNsense and after every install or update of the plugin, Traffic Priority looks at
+what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
+templates its `contract.json` names, and what its own checks read (`configctl trafficpriority selfcheck` runs it by
+hand). Where something no longer holds, nothing is switched off: the plugin goes on, and OPNsense's
+status, the bell in its header, names the part that needs attention, where it is in use, until a later check
+passes again: within the hour, at the next boot or after the next update. Each failed check of a part in use is
+an error line in the system log under `trafficpriority`, which os-xgs-npu's problem reporter sends, keeps or leaves as
+its owner chose.
+
+| Part | Where a check of it fails | What it looks at |
+|---|---|---|
+| DSCP marks | Nothing is switched off: the classes' marks and the switch's queues stay as they are. | The classes' match rules as OPNsense's own classes write them (each still on an interface, with its addresses, its ports, its set-tos and its DSCP to match, and not every one of them written commented out), and the firewall classes and configd actions they use. |
+
+What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
+update, the firewall short of memory or room - is no failure: every part stays as it is,
+a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
+with the library still left out, has failed.
+
+The self-checks of all the plugins installed look one after another, never all at once. The record of the
+last one is `/var/db/os-trafficpriority/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
+behaves with real traffic.
+
+<!-- selfcheck: end -->
+
 ## Licence
 
 BSD 2-Clause - see [LICENSE](LICENSE).

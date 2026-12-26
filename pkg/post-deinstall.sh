@@ -16,6 +16,10 @@
 # settings in config.xml. A connection opened while a class marked it keeps its mark until it ends:
 # pf fixed it in the connection's state, and nothing here cuts a connection.
 
+# A self-check still waiting for pkg to end is stopped first: it would find its own files gone, and leave a
+# record that says so. The bracket keeps the pattern from matching a shell that carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[t]rafficpriority/selfcheck' 2> /dev/null || true
+
 if [ -x /usr/local/opnsense/scripts/firmware/register.php ]; then
 	/usr/local/opnsense/scripts/firmware/register.php remove os-trafficpriority > /dev/null 2>&1 || true
 fi

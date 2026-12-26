@@ -12,8 +12,8 @@
 """The installer, the removal, the package's two scripts and place-menu.sh, run in a temporary root.
 
 The scripts are run with sh from a copy of the repository in which their absolute paths are moved
-into the temporary root - /usr/local, PHP's /var/lib/php/tmp, the caches in /tmp, /sbin/pfctl - and
-stand-ins answer for what only a firewall has: service, configctl and pfctl, each writing down how it
+into the temporary root - /usr/local, PHP's /var/lib/php/tmp, the caches in /tmp, /sbin/pfctl, /usr/sbin/daemon - and
+stand-ins answer for what only a firewall has: service, configctl, pfctl and daemon, each writing down how it
 was called. Two things FreeBSD does otherwise are bridged in the copy, and only those: BSD's
 `cp -R dir/` copies what dir holds, written `dir/.` for GNU's cp, and BSD's `mktemp -t prefix` takes
 a prefix, which a stand-in gives GNU's mktemp. What is checked is what the scripts do: which files
@@ -78,7 +78,7 @@ class Box:
             path = os.path.join(self.repo, script)
             text = open(path, encoding='utf-8').read()
             # a path where one starts, not one inside another (/var/lib/php/tmp/ holds /tmp/ too)
-            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/sbin/pfctl|/var/db/)',
+            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/sbin/pfctl|/usr/sbin/daemon\b|/var/db/)',
                           lambda m: self.fake + m.group(1), text)
             text = text.replace('cp -R "${HERE}/src/" ', 'cp -R "${HERE}/src/." ')
             with open(path, 'w', encoding='utf-8', newline='\n') as handle:
@@ -88,6 +88,7 @@ class Box:
         self.stub('configctl', 'echo "configctl $* hook=$([ -f %s ] && echo yes || echo no)" >> %s\necho OK'
                   % (hook, self.calls))
         self.stub('service', 'echo "service $*" >> %s' % self.calls)
+        self.write(self.fake + '/usr/sbin/daemon', '#!/bin/sh\necho "daemon $*" >> %s\n' % self.calls, 0o755)
         self.stub('mktemp', 'if [ "$1" = -d ] && [ "$2" = -t ]; then exec /usr/bin/env mktemp -d '
                             '"${TMPDIR:-/tmp}/$3.XXXXXX"; fi\nexec /usr/bin/env mktemp "$@"', real='mktemp')
         # pfctl -s rules: what the test puts in pf-rules
@@ -221,10 +222,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check('install.sh: every file of src/ laid down, and nothing else', laid, source_files())
     check('install.sh: the menu file placed', box.read(MENU), menu_own)
     check('install.sh: the caches cleared', [c for c in CACHES if os.path.exists(box.fake + c)], [])
+    started = 'daemon -f %s/usr/local/opnsense/scripts/trafficpriority/selfcheck.py --after install --wait' % box.fake
     check('install.sh: configd restarted, the model\'s version steps run with 1.2.0\'s in place, then the filter '
-          'reloaded with the hook in place',
+          'reloaded with the hook in place, and the self-check started',
           box.called(), ['service configd restart', 'run_migrations OPNsense/TrafficPriority step=there',
-                         'configctl filter reload skip_alias hook=yes'])
+                         'configctl filter reload skip_alias hook=yes', started])
     check('install.sh: the modes', [box.mode(p) for p in (
         '/usr/local/opnsense/scripts/trafficpriority/status.py',
         '/usr/local/opnsense/scripts/trafficpriority/self-update.py',
@@ -300,9 +302,9 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, out = box.run('pkg/post-install.sh')
     check('post-install.sh: the menu placed, said', (rc, box.read(MENU) == menu_own,
           'the page is at Firewall > Traffic Priority' in out), (0, True, True))
-    check('post-install.sh: configd restarted, the model\'s version steps run, and the filter reloaded',
+    check('post-install.sh: configd restarted, the model\'s version steps run, the filter reloaded, the self-check started',
           box.called(), ['service configd restart', 'run_migrations OPNsense/TrafficPriority',
-                         'configctl filter reload skip_alias hook=yes'])
+                         'configctl filter reload skip_alias hook=yes', started])
     os.chmod(box.fake + '/usr/local/opnsense/scripts/trafficpriority/place-menu.sh', 0o644)
     rc, out = box.run('pkg/post-install.sh')
     check('post-install.sh, place-menu.sh not runnable: said', 'its menu file was not written' in out, True)

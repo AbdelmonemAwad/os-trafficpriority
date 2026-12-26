@@ -82,12 +82,15 @@ function trafficpriority_firewall(Plugin $fw)
         }
         $key = Marking::markKey();
         if ($key === null) {
+            /* the self-check's dry run fails on it, as on what the hook catches */
+            $GLOBALS['trafficpriority_selfcheck_error'] = 'this OPNsense\'s FilterRule writes no pf scrub option';
             Marking::log(LOG_ERR, 'Traffic Priority: this OPNsense\'s FilterRule writes no pf scrub option; no class applied');
             return;
         }
         $clearing = Hardware::switchInUse() ? Hardware::clearing(Hardware::dscps($classes), $key) : [];
         $classes = Marking::ordered($classes);
     } catch (\Throwable $e) {
+        $GLOBALS['trafficpriority_selfcheck_error'] = $e->getMessage();
         trafficpriority_log(LOG_ERR, 'Traffic Priority: no class applied: ' . $e->getMessage());
         return;
     }
@@ -110,6 +113,7 @@ function trafficpriority_firewall(Plugin $fw)
         try {
             $fw->registerFilterRule(Marking::PRIORITY, $rule);
         } catch (\Throwable $e) {
+            $GLOBALS['trafficpriority_selfcheck_error'] = $e->getMessage();
             Marking::log(LOG_ERR, sprintf('Traffic Priority: "%s" left out of this filter reload: %s', $rule['descr'],
                 $e->getMessage()));
         }
@@ -148,6 +152,7 @@ function trafficpriority_firewall(Plugin $fw)
                 $fw->registerFilterRule(Marking::PRIORITY, $rule);
             }
         } catch (\Throwable $e) {
+            $GLOBALS['trafficpriority_selfcheck_error'] = $e->getMessage();
             Marking::log(LOG_ERR, sprintf('Traffic Priority: class "%s" left out of this filter reload: %s', $name,
                 $e->getMessage()));
         }
