@@ -18,7 +18,30 @@ Plugin Changelog
 
 1.0.6
 
-* The switch's queues: one run at a time, no answer is not no switch
+* Where the switch gave no answer when it was asked what it can do,
+  Apply put the queues back and said ok. They stay as they are now, and
+  the page says that it is not known
+* Apply pressed twice ran twice at once, and the switch could end with
+  the settings read first. The second run waits for the first now
+* The page open two or three times said now and then that the switch had
+  changed, with nothing changed: the readings took each other's words.
+  They go one after another, and none runs beside an Apply
+* An Apply that was cut short is told as failed. The page said "being
+  set" until the next one
+* An Apply beside a filter reload waits for it. It found the rules file
+  empty and put the queues back
+* A class that pf could not be asked about is not known. It was shown as
+  not in pf, with 0 packets
+* The page says what a queue costs an appliance with IPsec tunnels:
+  while a class has one, the connections through a tunnel are carried by
+  the processor, not in hardware
+* An install or an update that stops in the middle leaves the version
+  before in place and running: each file is laid down whole, by a
+  rename. The package's removal takes what a later release brought too
+* A configuration OPNsense is just saving is waited for, five seconds at
+  most: it was read as an empty one, and Apply left the switch as it was
+* The self-check looks again where its own record is damaged, and says
+  so where the disk is full
 
 1.0.5
 

@@ -32,7 +32,12 @@
 
 Priority for chosen traffic - voice, games, the firewall's own management. The goal is strict priority where that traffic actually flows, in the queues of an XGS appliance's coprocessor and switch, which forwarded traffic never leaves. The first part marks the chosen connections with a DSCP, through pf; the second, on an XGS 3300 with os-xgs-npu, gives the first two DSCPs a queue of their own in the switch - strict, or weighted with a guaranteed minimum - setting the DSCP of every other IPv4 connection to 0 meanwhile, and follows Firewall: Shaper into the switch where the switch can do what a rule does; the third chooses connections by who opens them and what they go to - groups and users of os-useridentity, applications and categories of os-appcontrol - through those plugins' own tables.
 
-> **1.0.4, the latest release (2026-12-22):** what the rules hook leaves out at a filter reload, and
+> **1.0.6, the latest release (2026-12-29):** one run at a time for the switch's queues, and a switch that
+> gives no answer is no longer taken for none ([its
+> notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.6)). 1.0.5 (2026-12-27)
+> brought the self-check.
+>
+> **1.0.4 (2026-12-22):** what the rules hook leaves out at a filter reload, and
 > why, is written to the system log under the plugin's own name, `trafficpriority`
 > ([How a class marks its connections](#how-a-class-marks-its-connections)). 1.0.3 (2026-12-20) changed
 > comments and usage lines only; 1.0.2 (2026-11-30) added measurements of the switch's queues
