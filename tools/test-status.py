@@ -19,13 +19,20 @@ a rule written commented out is not one placed, and another rule's counters are 
 class's; a connection pf marked coming in is counted once, when a class pf holds rules for marks; and
 a rule set pf refused is told from one it took by the two files' times. And each class's groups and
 users, applications and categories with their tables, or why they have none, what pf holds in each table
-now - each asked once, none for a class switched off - and whether the two plugins are installed.
+now - each asked once, none for a class switched off - and whether the two plugins are installed. And the
+last Apply: still running, cut short, or its outcome; and a switch tool that gives no answer. And the
+switch read again (status.py check), with a stand-in for os-xgs-npu's tool: one at a time, never beside a
+run of Apply, and only where the last one set it.
 
     python3 tools/test-status.py"""
+import fcntl
 import importlib.util
+import json
 import os
+import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location(
@@ -243,8 +250,25 @@ with tempfile.TemporaryDirectory() as tmp:
           ('', [46], 7, None, True))
     with open(kept, 'w', encoding='utf-8') as handle:
         handle.write('{"status": "running", "said": "", "time": "2026-11-19 12:00:00 UTC"}')
-    hw = status.status(config, placed, PF, project, None, errors, model=xgs, result=kept)['hardware']
-    check('status: an Apply still running - said, and not pending', (hw['last']['status'], hw['pending']), ('running', False))
+    # a run holds its lock from its start to its end (apply.py): one that says running with nobody holding it was
+    # cut short, by a restart or a kill
+    status.apply.LOCK = os.path.join(tmp, 'apply.lock')
+    with open(status.apply.LOCK, 'a', encoding='utf-8') as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        hw = status.status(config, placed, PF, project, None, errors, model=xgs, result=kept)['hardware']
+        check('status: an Apply still running - said, and not pending', (hw['last']['status'], hw['pending']),
+              ('running', False))
+    for what in ('with nobody holding its lock', 'with no lock there at all'):
+        hw = status.status(config, placed, PF, project, None, errors, model=xgs, result=kept)['hardware']
+        check('status: an Apply that says running, %s: cut short, said, with its time' % what,
+              (hw['last']['status'], hw['last']['said'], hw['last']['time']),
+              ('failed', 'the run did not get to its end: Apply again', '2026-11-19 12:00:00 UTC'))
+        if os.path.exists(status.apply.LOCK):
+            os.remove(status.apply.LOCK)
+    hw = status.status(config, placed, PF, project, None, errors, result=kept,
+                       model={'writes': False, 'why': 'unknown', 'said': 'the switch tool did not finish within 60 s'})['hardware']
+    check('status: a switch tool that is there and gives no answer - not known, with its words, not a model without a switch',
+          (hw['why_not'], hw['said']), ('unknown', 'the switch tool did not finish within 60 s'))
     with open(kept, 'w', encoding='utf-8') as handle:
         handle.write('{"status": "failed", "said": "not read back as written", "time": "x", "conf": null}')
     hw = status.status(config, rules, PF, project, None, errors, model=None, result=kept,
@@ -373,6 +397,72 @@ with tempfile.TemporaryDirectory() as tmp:
         handle.write('<opnsense>')
     check('status: config.xml unreadable: said', status.status(config, rules, PF, project, None, errors),
           {'error': 'config.xml could not be read'})
+
+# the switch read again: status.py as configd runs it, its tool a stand-in that writes down when it begins and ends
+TOOL = """import json, os, sys, time
+if sys.argv[1] == 'can':
+    print(json.dumps({'writes': True, 'why': '', 'assembly': 'AMDA0202-0004', 'ports': [], 'devices': {}, 'entries': 2}))
+else:
+    for word in ('begins', 'ends'):
+        with open(os.environ['LOG'], 'a', encoding='utf-8') as f:
+            f.write('%s %s\\n' % (sys.argv[1], word))
+        time.sleep(0.7 if word == 'begins' else 0)
+    print(json.dumps({'ok': True, 'changed': [], 'read': True}))
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    names = {'TP_SWITCH_TOOL': 'switch_qos.py', 'TP_RESULT': 'hardware.json', 'TP_LOCK': 'apply.lock',
+             'TP_CONFIG': 'config.xml', 'TP_RULES': 'rules.debug', 'TP_RULES_ERROR': 'rules.error',
+             'TP_SWITCH_SETTINGS': 'switch-qos.json', 'TP_SWITCH_STATE': 'switch-qos.state', 'LOG': 'log'}
+    paths = {k: os.path.join(tmp, v) for k, v in names.items()}
+    with open(paths['TP_SWITCH_TOOL'], 'w', encoding='utf-8') as handle:
+        handle.write(TOOL)
+    with open(paths['TP_CONFIG'], 'w', encoding='utf-8') as handle:
+        handle.write(CONFIG)
+
+    def last_apply(how):
+        with open(paths['TP_RESULT'], 'w', encoding='utf-8') as handle:
+            json.dump({'status': how, 'time': '2026-12-29 00:00:00 UTC'}, handle)
+        open(paths['LOG'], 'w', encoding='utf-8').close()
+
+    def ask(*argv, wait='20'):
+        return subprocess.Popen([sys.executable, '-B', status.__file__] + list(argv), stdout=subprocess.PIPE, text=True,
+                                env=dict(os.environ, TP_PYTHON=sys.executable, TP_CHECK_WAIT=wait, **paths))
+
+    def asked():
+        with open(paths['LOG'], encoding='utf-8') as handle:
+            return handle.read().split('\n')[:-1]
+
+    def said(run):
+        return json.loads(run.communicate(timeout=60)[0])['hardware']
+
+    last_apply('applied')
+    got = [said(run) for run in [ask('check'), ask('check'), ask('check')]]
+    check('status.py check: three pages at once - the switch read for each, one after another',
+          ([g['check'] for g in got], asked()),
+          ([{'ok': True, 'changed': [], 'read': True}] * 3, ['check begins', 'check ends'] * 3))
+    last_apply('applied')
+    check('status.py: the switch not read without the word', (said(ask())['check'], asked()), (None, []))
+    last_apply('failed')
+    check('status.py check: the last Apply set nothing - not read', (said(ask('check'))['check'], asked()), (None, []))
+
+    with open(paths['TP_LOCK'], 'a', encoding='utf-8') as run:
+        fcntl.flock(run, fcntl.LOCK_EX)
+        last_apply('applied')
+        check('status.py check: another run has the switch for longer than is waited - not read, the rest said',
+              ((lambda g: (g['check'], g['last']['status']))(said(ask('check', wait='1'))), asked()), ((None, 'applied'), []))
+        last_apply('running')
+        begun = time.monotonic()
+        got = said(ask('check'))
+        check('status.py check: a run that sets the switch now - said at once, not waited for',
+              (got['check'], got['last']['status'], time.monotonic() - begun < 10, asked()), (None, 'running', True, []))
+        last_apply('applied')
+        page = ask('check')
+        time.sleep(1.5)
+        waits = (page.poll(), asked())
+        last_apply('failed')
+        fcntl.flock(run, fcntl.LOCK_UN)
+        check('status.py check: a run waited for that then failed - its outcome said, the switch not read',
+              (waits, (lambda g: (g['check'], g['last']['status']))(said(page)), asked()), ((None, []), (None, 'failed'), []))
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

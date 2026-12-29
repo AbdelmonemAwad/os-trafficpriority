@@ -16,7 +16,7 @@
 namespace OPNsense\TrafficPriority;
 
 /**
- * The pf tables of the other plugins a class names (svc-2-12, top-08), found in the configuration at
+ * The pf tables of the other plugins a class names, found in the configuration at
  * every filter reload: the groups and users of os-useridentity, whose tables hold the addresses it maps
  * to them - the devices the connections come from - and the applications and categories of
  * os-appcontrol, whose tables hold the servers nDPI named as them - where the connections go. Neither is

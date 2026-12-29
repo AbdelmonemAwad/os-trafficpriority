@@ -248,6 +248,13 @@
    "entry": "filter reload skip_alias",
    "part": "marks",
    "section": "configd"
+  },
+  {
+   "entry": "/usr/local/etc/inc/filter.inc: FileObject('/tmp/rules.debug', 'a+e', 0600, LOCK_EX)",
+   "part": null,
+   "path": "/usr/local/etc/inc/filter.inc",
+   "section": "texts",
+   "text": "FileObject('/tmp/rules.debug', 'a+e', 0600, LOCK_EX)"
   }
  ],
  "own": [

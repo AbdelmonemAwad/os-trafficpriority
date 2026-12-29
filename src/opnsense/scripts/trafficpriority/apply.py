@@ -28,6 +28,11 @@ It prints one JSON object, {"status": "ok" | "failed", "message": ...}, and keep
 page in /var/db/os-trafficpriority/hardware.json - "running" from its start, so that the page, which
 starts it in the background after the filter reload and goes on, can say so until it ends.
 
+ONE RUN AT A TIME. A run holds apply.lock beside that file from its reading of the settings to the
+outcome it keeps, and the next one waits for it, so the settings as they were last saved are the ones
+the switch ends with. The kernel gives the lock back when a run ends, however it does: a "running" left
+with nobody holding it is a run cut short, and the page is told so (outcome()).
+
 THE PLACES COME WITH THE FILTER RELOAD. While a class has a place in the switch, the rules hook writes
 before every class's rule the one that sets every IPv4 connection's DSCP to 0, both ways
 (OPNsense\\TrafficPriority\\Hardware); the switch is given the classes' DSCPs only while the rules file
@@ -35,20 +40,24 @@ pf was given holds it, from the classes it holds a rule for (hardware.from_rules
 from those the reload left idle, their groups and users, or applications and categories, with no table,
 which keep their place as the hook keeps it: the reload records each in the same file, as a line pf never
 reads (hardware.idle_in()). When pf refused that rule set, the switch is left as it is: the rules pf still
-holds are the set before it.
+holds are the set before it. A reload under way is waited for: OPNsense empties and writes the file under
+a lock it holds until pf has answered (last_reload()).
 
 WHERE NOTHING IS SET: without os-xgs-npu (a plain OPNsense: pf alone marks), or with an os-xgs-npu that
 has no switch tool yet; on the XGS 136 family, whose switch os-xgs-npu only reads (its bus is shared
 with the network agent, and host reads have taken ports down there - os-xgs-npu #639, #706); on the
 models of the XGS 3300's family nothing was run on; and on a model whose switch it does not know. When
 a minimum would sit beside a strict class, or the minimums pass 100, nothing either - and what this
-plugin set before is put back. The page says which.
+plugin set before is put back. The page says which. A switch tool that is there and gives no answer - it
+failed, or ran out of time - says none of these: the switch is left as it is, and the run fails (can()).
 
 ONLY ITS OWN. The settings file names its owner; one that another plugin wrote is not overwritten and
 not cleared here. Putting back always removes this plugin's settings file first, so that nothing - the
 boot hook either - sets the switch from it again, whatever the put-back does.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -71,6 +80,13 @@ ERRORS = os.environ.get('TP_RULES_ERROR', '/tmp/rules.error')   # why pf refused
 PROJECT = os.environ.get('TP_PROJECT', '/usr/local/opnsense/mvc/app/models/OPNsense/XGS/XGS.xml')
 OWNER = 'os-trafficpriority'
 TIMEOUT = int(os.environ.get('TP_SWITCH_TIMEOUT', '600'))
+CAN_TIMEOUT = min(60, TIMEOUT)
+LOCK = os.environ.get('TP_LOCK', '/var/db/os-trafficpriority/apply.lock')
+# seconds waited: for a filter reload under way; for the run before this one, longer than it can take; and
+# the same at the plugin's removal, which goes on without it then
+RELOAD_WAIT = int(os.environ.get('TP_RELOAD_WAIT', '60'))
+WAIT = int(os.environ.get('TP_WAIT', str(TIMEOUT + CAN_TIMEOUT + RELOAD_WAIT + 60)))
+CLEAR_WAIT = min(WAIT, 120)
 
 
 def tool(*args, timeout=None):
@@ -89,16 +105,78 @@ def tool(*args, timeout=None):
     return done.returncode, done.stdout, done.stderr
 
 
-def can():
-    """What the switch tool says of this model, or None without os-xgs-npu's switch tool."""
-    got = tool('can', timeout=60)
-    if got is None or got[0] != 0:
-        return None
+def flock(handle, how, wait):
+    """Whether the lock was had within wait seconds."""
+    until = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(handle, how | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            if time.monotonic() >= until:
+                return False
+            time.sleep(0.1)
+
+
+@contextlib.contextmanager
+def alone(wait):
+    """Holds LOCK while the block runs, and yields '' - or why it does not: the run before this one did not
+    end within wait seconds, or the plugin's removal, which this one waited for, took the lock's file."""
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    with open(LOCK, 'a', encoding='utf-8') as handle:
+        if not flock(handle, fcntl.LOCK_EX, wait):
+            yield 'another run did not end within %d s: nothing done' % wait
+            return
+        try:
+            mine = os.path.samestat(os.stat(LOCK), os.fstat(handle.fileno()))
+        except OSError:
+            mine = False
+        yield '' if mine else 'Traffic Priority was removed meanwhile: nothing done'
+
+
+def outcome(path=None):
+    """What the last run kept for the page, or None. One that says running while no run holds the lock was cut
+    short - a restart, a kill, a full disk - before it could say how it ended: given as failed, with its time."""
     try:
-        out = json.loads(got[1])
-    except ValueError:
+        with open(LOCK, 'rb') as handle:
+            # held shared while the file is read: no run begins or ends in between
+            free = flock(handle, fcntl.LOCK_SH, 0)
+            kept = read_outcome(path)
+    except OSError:
+        free, kept = True, read_outcome(path)
+    if free and kept and kept.get('status') == 'running':
+        kept = dict(kept, status='failed', said='the run did not get to its end: Apply again')
+    return kept
+
+
+def read_outcome(path=None):
+    try:
+        with open(path or RESULT, encoding='utf-8') as handle:
+            kept = json.load(handle)
+    except (OSError, ValueError):
         return None
-    return out if isinstance(out, dict) else None
+    return kept if isinstance(kept, dict) else None
+
+
+def can():
+    """What the switch tool says of this model; None without os-xgs-npu's switch tool. A tool that is there and
+    gives no answer - it failed, or ran out of time - is not a model it does not write: why is 'unknown' then,
+    and said what it said last. So is one that could not tell the model (assembly empty) where it set the
+    switch for this plugin before."""
+    got = tool('can', timeout=CAN_TIMEOUT)
+    if got is None:
+        return None
+    out = None
+    if got[0] == 0:
+        try:
+            out = json.loads(got[1])
+        except ValueError:
+            pass
+    if not isinstance(out, dict):
+        return {'writes': False, 'why': 'unknown', 'said': last(got) if got[0] else 'the switch tool gave no answer'}
+    if not out.get('writes') and not out.get('assembly') and ours():
+        return {'writes': False, 'why': 'unknown', 'said': 'the switch tool could not tell which appliance this is'}
+    return out
 
 
 def rules_text(path=None):
@@ -117,13 +195,27 @@ def rules_refused(rules=None, errors=None):
         return False
 
 
+def last_reload(wait=None):
+    """(whether pf refused it, its text) of the rule set the last filter reload wrote. A reload holds a lock on
+    the file from its start until pf has answered, and empties and writes it in between (filter.inc's
+    filter_configure_sync()): one under way is waited for, so that it is neither read as a file with no class in
+    it nor taken for one pf loaded. After wait seconds the file is read as it is."""
+    try:
+        with open(RULES, encoding='utf-8', errors='replace') as handle:
+            flock(handle, fcntl.LOCK_SH, RELOAD_WAIT if wait is None else wait)
+            return rules_refused(), handle.read()
+    except OSError:
+        return rules_refused(), ''
+
+
 def decide(root, model, text=''):
     """What the switch is given, from config.xml's root element, what the switch tool says of this
     model and the rules file of the last filter reload: {'why_not', 'follow', 'plan', 'shaper', 'conf',
     'refused'}. why_not is '' when the switch is set, else plugin-off, no-project (no os-xgs-npu),
     no-tool (an os-xgs-npu without the switch tool), read-only (the XGS 136 family), untested-model
-    (one of the XGS 3300's family nothing was run on) or no-switch; refused is the plan's - mix or over;
-    conf is None when either is set, or nothing is for the switch."""
+    (one of the XGS 3300's family nothing was run on), no-switch or unknown (the switch tool gave no
+    answer); refused says why the classes cannot be set there - mix or over; conf is None when either is set, or nothing is for the
+    switch."""
     on, follow, classes = hardware.read_classes(root)
     if not on:
         why_not = 'plugin-off'
@@ -166,9 +258,14 @@ def decide(root, model, text=''):
 
 
 def owner_of(path):
+    """Whose a file of the switch tool's is; None when there is none, or an empty one - what a power cut can
+    leave of a file, and nobody's settings - and '' for one that cannot be read or names no owner."""
     try:
         with open(path, encoding='utf-8') as f:
-            got = json.load(f)
+            text = f.read()
+        if not text.strip('\0 \r\n\t'):
+            return None
+        got = json.loads(text)
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
@@ -210,6 +307,8 @@ def write_settings(conf):
     with open(SETTINGS + '.new', 'w', encoding='utf-8') as f:
         json.dump(conf, f, indent=1, sort_keys=True)
         f.write('\n')
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(SETTINGS + '.new', SETTINGS)
 
 
@@ -226,17 +325,35 @@ def now():
 
 
 def apply():
+    with alone(WAIT) as busy:
+        if busy:
+            return {'status': 'failed', 'message': busy}
+        try:
+            return set_switch()
+        except OSError as exc:
+            # a full disk above all: said while the outcome's few bytes still fit, and read as cut short when not
+            said = 'a file could not be written or removed: %s' % exc
+            keep({'status': 'failed', 'said': said, 'time': now()})
+            return {'status': 'failed', 'message': said}
+
+
+def set_switch():
+    """One run, the lock held."""
     root = hardware.config(CONFIG)
     if root is None:
         return {'status': 'failed', 'message': 'config.xml could not be read'}
     keep({'status': 'running', 'said': '', 'time': now()})
-    if rules_refused():
+    refused, text = last_reload()
+    if refused:
         said = 'pf refused the rule set of the last filter reload: the switch is left as it is'
         keep({'status': 'refused', 'refused': 'rules', 'said': said, 'time': now()})
         return {'status': 'failed', 'message': said}
-    decided = decide(root, can(), rules_text())
+    model = can()
+    decided = decide(root, model, text)
     status, said = 'nothing', ''
-    if decided['conf'] is None:
+    if decided['why_not'] == 'unknown':
+        status, said = 'failed', 'the switch is left as it is: %s' % (model.get('said') or 'the switch tool gave no answer')
+    elif decided['conf'] is None:
         status, said = clear()
         if decided['refused'] and status != 'failed':
             status, said = 'refused', decided['refused']
@@ -258,16 +375,18 @@ def apply():
 def main(argv):
     if argv == ['plan']:
         root = hardware.config(CONFIG)
-        print(json.dumps(decide(root, can(), rules_text()) if root is not None else
+        print(json.dumps(decide(root, can(), last_reload()[1]) if root is not None else
                          {'error': 'config.xml could not be read'}, sort_keys=True))
         return 0
     if argv == ['clear']:
-        status, said = clear()
-        if status != 'failed':
-            try:
-                os.remove(RESULT)
-            except FileNotFoundError:
-                pass
+        # a run under way is waited for; one that waits for its turn behind this finds the lock's file gone
+        with alone(CLEAR_WAIT):
+            status, said = clear()
+            for path in [LOCK] if status == 'failed' else [LOCK, RESULT]:
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    pass
         print(json.dumps({'status': 'failed' if status == 'failed' else 'ok', 'message': said or status}))
         return 1 if status == 'failed' else 0
     if argv:

@@ -50,7 +50,8 @@ class ServiceController extends ApiControllerBase
      * no key for the mark); and its place in the switch's queues (status.py's hardware: why_not for the
      * whole switch, else the class's own); and its groups and users, applications and categories, each
      * with its table and what pf holds in it, or why it has none, and the side with no table now (idle);
-     * the page words it
+     * the page words it. known is false where the status could not be read or pf could not be asked: its
+     * rules and counts are then not known, which is not the same as none
      */
     public function searchAppliedAction()
     {
@@ -64,6 +65,7 @@ class ServiceController extends ApiControllerBase
         }
         $hardware = is_array($status['hardware'] ?? null) ? $status['hardware'] : [];
         $places = is_array($hardware['classes'] ?? null) ? $hardware['classes'] : [];
+        $known = !empty($status['pf']);
         $rows = [];
         foreach ((new TrafficPriority())->classes->class->iterateItems() as $uuid => $node) {
             $class = [];
@@ -78,6 +80,7 @@ class ServiceController extends ApiControllerBase
                 'description' => $class['description'],
                 'dscp' => $node->dscp->getDescription(),
                 'problem' => Marking::problem($class, (string)$uuid) ?? ($key === null ? 'key' : ''),
+                'known' => $known,
                 'written' => (int)($pf['written'] ?? 0),
                 'not_placed' => (int)($pf['not_placed'] ?? 0),
                 'rules' => (int)($pf['rules'] ?? 0),

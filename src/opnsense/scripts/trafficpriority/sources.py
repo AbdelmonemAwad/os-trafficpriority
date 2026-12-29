@@ -12,7 +12,7 @@
 # the author's copyright.
 #
 """
-The pf tables of the other plugins a class names (svc-2-12, top-08), read from config.xml as the rules
+The pf tables of the other plugins a class names, read from config.xml as the rules
 hook reads them (OPNsense\\TrafficPriority\\Sources, the same rules, the same words): the groups and users
 of os-useridentity - their tables hold the addresses it maps to them, where connections come from - and
 the applications and categories of os-appcontrol - theirs hold the servers nDPI named as them, where

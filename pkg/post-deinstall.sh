@@ -20,6 +20,14 @@
 # record that says so. The bracket keeps the pattern from matching a shell that carries this text.
 /bin/pkill -f '/usr/local/opnsense/scripts/[t]rafficpriority/selfcheck' 2> /dev/null || true
 
+# A release installed over this package brought files pkg does not know of, a hook or a line in cron among
+# them. install/copy-files.sh keeps the list of what it laid down: what pkg left of it goes too.
+if [ -f /usr/local/share/os-trafficpriority/files ]; then
+	while IFS= read -r FILE; do
+		rm -f "/usr/local/${FILE}" "/usr/local/${FILE}.pkgsave"
+	done < /usr/local/share/os-trafficpriority/files
+fi
+
 if [ -x /usr/local/opnsense/scripts/firmware/register.php ]; then
 	/usr/local/opnsense/scripts/firmware/register.php remove os-trafficpriority > /dev/null 2>&1 || true
 fi
@@ -41,6 +49,11 @@ if [ -f "${Q}" ] && grep -q '"owner": "os-trafficpriority"' "${Q}"; then
 	fi
 fi
 rm -rf /var/db/os-trafficpriority
+
+# And what the self-update keeps, which it writes outside pkg: its lock from the first check on, and what it
+# installed where it took a release over this package. Left there, os-xgs-npu takes the plugin for one whose
+# install failed, and installs it again with its next update.
+rm -rf /usr/local/share/os-trafficpriority
 
 if [ -f /usr/local/etc/rc.d/configd ]; then
 	/usr/local/etc/rc.d/configd restart

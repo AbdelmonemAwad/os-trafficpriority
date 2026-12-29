@@ -336,7 +336,11 @@
             const hw = data.hardware || {};
             const last = hw.last || {};
             const queues = "{{ lang._('Switch queues') }}";
-            const changed = hw.check && hw.check.ok === false;
+            const check = hw.check && hw.check.ok === false ? hw.check : {};
+            const changed = check.changed || [];
+            /* os-xgs-npu's tool for the switch, or the switch when read again, gave no answer: what is set there
+               is not known, neither none nor changed */
+            const unread = hw.why_not === 'unknown' || (check.ok === false && !changed.length);
             if (last.status === 'running') {
                 $cards.append(card('', 'fa-sitemap', queues, "{{ lang._('being set') }}",
                     "{{ lang._('Apply is setting the switch') }}" + ' ' + (last.time || '')));
@@ -345,12 +349,13 @@
             } else if (last.status === 'failed' || last.status === 'refused') {
                 $cards.append(card('bad', 'fa-sitemap', queues, "{{ lang._('not set') }}",
                     "{{ lang._('last Apply:') }}" + ' ' + plain(refusals[last.said] || refusals[last.refused] || last.said || '')));
+            } else if (unread) {
+                $cards.append(card('warn', 'fa-sitemap', queues, "{{ lang._('not known') }}", plain(hw.said || check.error || '')));
             } else if (hw.why_not) {
                 $cards.append(card('', 'fa-sitemap', queues, "{{ lang._('none set') }}", plain(switchNot[hw.why_not] || hw.why_not)));
-            } else if (changed) {
+            } else if (changed.length) {
                 $cards.append(card('bad', 'fa-sitemap', queues, "{{ lang._('changed') }}",
-                    "{{ lang._('the switch no longer holds what Apply set: Apply again') }}" + ' (' +
-                    ((hw.check.changed || []).join(', ') || hw.check.error || '') + ')'));
+                    "{{ lang._('the switch no longer holds what Apply set: Apply again') }}" + ' (' + changed.join(', ') + ')'));
             } else {
                 $cards.append(card(hw.pending ? 'warn' : (last.status === 'applied' ? 'ok' : ''), 'fa-sitemap', queues,
                     fill("{{ lang._('%s of 2') }}", (hw.dscps || []).length),
@@ -395,6 +400,9 @@
                         if (!row.enabled) {
                             return '<span class="text-muted">' + "{{ lang._('off') }}" + '</span>';
                         }
+                        if (row.known === false) {
+                            return '<span class="text-warning">' + "{{ lang._('not known') }}" + '</span>';
+                        }
                         /* why the next filter reload writes no rule of the class, as its settings and the other
                            plugins' tables are now - not what pf holds, which the last reload gave it */
                         let none = '';
@@ -420,7 +428,7 @@
                         return "{{ lang._('not in pf') }}" + placed;
                     },
                     number: function (column, row) {
-                        return count(row[column.id]);
+                        return row.known === false ? '-' : count(row[column.id]);
                     },
                     tables: function (column, row) {
                         return tables(row);
@@ -577,6 +585,7 @@
         </div>
         <div id="tp-project" class="text-muted" style="display: none; padding: 0 15px 15px;">
             {{ lang._('os-xgs-npu is installed: it puts a marked IPv4 connection into hardware with its DSCP - measured with these rules on an XGS 3300 - and keeps a marked IPv6 connection with the host. A connection in hardware adds no more packets or bytes here.') }}
+            {{ lang._('A marked connection through an IPsec tunnel stays with the host too. While a class has a queue in the switch, every IPv4 connection has a mark, so the host carries every IPv4 connection that goes through a tunnel.') }}
         </div>
         <div class="text-muted" style="padding: 0 15px 15px;">
             {{ lang._('Switch queue: on an XGS 3300, every frame the coprocessor sends into its switch waits in queue 0, marked or not; os-xgs-npu picks out two DSCPs there and gives each a queue of its own, on every front port behind the switch at once - the first two in this list\'s order of the classes that make a rule, IPv4, above Best Effort. While a class has a queue in the switch, every IPv4 connection no class marks has its DSCP set to 0, both ways: the switch queues every frame by its DSCP, whoever marked it. Classes without a minimum are strict: they go before everything else, and can take a whole port. With minimums they are weighted: each keeps at least its part of a full port, and the rest keeps what is left - os-xgs-npu turns off flow control (pause) on the coprocessor\'s uplink meanwhile, so the switch drops what the coprocessor sends beyond what a port takes instead of holding it back; strict classes leave it as it was. Strict and weighted are not mixed. The front ports on the coprocessor\'s own MACs - F1 and F2 - are not behind the switch. Measured on an XGS 3300 with these classes: their DSCPs picked out into queues 7 and 6, and minimums of 30 and 20 sharing a full port 59 to 41 with the pause off, for 1 to 4 percent of its rate and more retransmissions.') }}

@@ -14,7 +14,9 @@ os-blocklists' tools/test-page.py runs its own - the groups and users, applicati
 all (2026-11-20): the Applied tab's Their tables column drawn from status.py's items - each one's table and
 what pf holds in it, or why it has none - the In pf column of a class with no table on one side, the
 switch queue of one that keeps its place meanwhile, the model's new refusals worded, and the lines that say
-os-useridentity or os-appcontrol is not installed. Then what the dialog's help tells the owner (texts()).
+os-useridentity or os-appcontrol is not installed. The card of the switch's queues, for each thing the last
+Apply, os-xgs-npu's switch tool or the switch read again can say. Then what the dialog's help tells the
+owner (texts()).
 The template's texts are put in as their English msgids. No OPNsense, no browser:
 
     python3 tools/test-page.py
@@ -126,6 +128,10 @@ out.inpfHeldIdle = f.inpf({id: 'rules'}, {enabled: true, problem: '', idle: 'use
 out.inpfHeldProblem = f.inpf({id: 'rules'}, {enabled: true, problem: 'sources', idle: 'users', rules: 2, written: 2});
 out.inpfHeldApps = f.inpf({id: 'rules'}, {enabled: true, problem: '', idle: 'apps', rules: 4, written: 4, not_placed: 1});
 out.inpfWrittenIdle = f.inpf({id: 'rules'}, {enabled: true, problem: '', idle: 'users', rules: 0, written: 2});
+/* pf, or the status script, could not be asked */
+out.inpfUnknown = f.inpf({id: 'rules'}, {enabled: true, known: false, problem: '', idle: '', rules: 0, written: 2});
+out.inpfUnknownOff = f.inpf({id: 'rules'}, {enabled: false, known: false, rules: 0});
+out.numbers = [{known: false, states: 0}, {known: true, states: 0}, {states: 1234}].map(row => f.number({id: 'states'}, row));
 out.queueIdle = f.queue({id: 'queue'}, {switch_not: '', switch: {why: 'hardware', kind: 'strict', queue: 7, idle: true}});
 out.queueHeld = f.queue({id: 'queue'}, {switch_not: '', switch: {why: 'hardware', kind: 'strict', queue: 7, idle: false}});
 const draw = R.gets['/api/trafficpriority/service/status'];
@@ -152,6 +158,28 @@ s = copy(base);
 draw(s);
 out.noOthers = {identity: byId('tp-no-identity').shown, appcontrol: byId('tp-no-appcontrol').shown,
                 tables: byId('tp-no-appcontrol-tables').shown};
+/* the fourth card, the switch's queues: its class, value and text */
+const queues = function (hardware) {
+    s = copy(base);
+    s.hardware = Object.assign({why_not: '', said: '', dscps: [{dscp: 46}], classes: {}, last: {status: 'applied', time: 'T'},
+        pending: false, check: null}, hardware);
+    const timers = R.timers;
+    draw(s);
+    const c = byId('tp-cards').children[3];
+    return [c.cls, c.children[2].getText(), c.children[3].getText(), R.timers - timers];
+};
+out.queues = {
+    set: queues({}),
+    kept: queues({check: {ok: true, changed: [], read: true}}),
+    pending: queues({pending: true}),
+    running: queues({last: {status: 'running', time: 'T'}}),
+    failed: queues({last: {status: 'failed', said: 'the run did not get to its end: Apply again', time: 'T'}}),
+    refused: queues({last: {status: 'refused', refused: 'rules', said: 'x'}}),
+    none: queues({why_not: 'read-only', last: null}),
+    changed: queues({check: {ok: false, changed: ['entry:3', 'pause']}}),
+    unread: queues({check: {ok: false, changed: [], error: 'no answer from the coprocessor'}}),
+    unknown: queues({why_not: 'unknown', said: 'the switch tool did not finish within 60 s', last: null, pending: true}),
+};
 console.log(JSON.stringify(out));
 '''
 
@@ -282,6 +310,27 @@ def main():
     check(plain(out['queueIdle']) == 'queue 7, strict · kept while it has no table: it marks nothing meanwhile' and
           plain(out['queueHeld']) == 'queue 7, strict',
           'Switch queue: a class with no table keeps its queue, said; one with them, as before: %r' % (out['queueIdle'],))
+    check(plain(out['inpfUnknown']) == 'not known' and plain(out['inpfUnknownOff']) == 'off' and
+          out['numbers'] == ['-', '0', '1,234'],
+          'In pf and the counts where pf could not be asked: not known, and no number - not "written, not loaded" and 0: '
+          '%r %r' % (out['inpfUnknown'], out['numbers']))
+    cards = out['queues']
+    check(cards['set'] == ['xgs-card ok', '1 of 2', 'set by Apply T', 0] and cards['kept'] == cards['set'] and
+          cards['pending'][:3] == ['xgs-card warn', '1 of 2', 'changed since the last Apply'],
+          'Switch queues: set by the last Apply, held by the switch when read again; a change since: %r' % (cards,))
+    check(cards['running'] == ['xgs-card', 'being set', 'Apply is setting the switch T', 1] and
+          cards['failed'] == ['xgs-card bad', 'not set', 'last Apply: the run did not get to its end: Apply again', 0] and
+          cards['refused'][:2] == ['xgs-card bad', 'not set'] and 'pf refused the rule set' in cards['refused'][2],
+          'Switch queues: a run going on asked for again, one cut short not; a refusal in the page\'s words: %r' % (cards,))
+    check(cards['none'][:3] == ['xgs-card', 'none set', 'not applied on this model yet: os-xgs-npu only reads its switch'],
+          'Switch queues: a model whose switch is not set: %r' % (cards['none'],))
+    check(cards['changed'][:3] == ['xgs-card bad', 'changed',
+                                   'the switch no longer holds what Apply set: Apply again (entry:3, pause)'],
+          'Switch queues: read again and changed, what: %r' % (cards['changed'],))
+    check(cards['unread'][:3] == ['xgs-card warn', 'not known', 'no answer from the coprocessor'],
+          'Switch queues: a switch that gave no answer when read again - not known, not changed: %r' % (cards['unread'],))
+    check(cards['unknown'][:3] == ['xgs-card warn', 'not known', 'the switch tool did not finish within 60 s'],
+          'Switch queues: a switch tool that gives no answer - not known, not none set: %r' % (cards['unknown'],))
     check(out['missingIdentity'] == {'identity': True, 'appcontrol': False},
           'Classes: User Identity not installed - its line shown, Application Control\'s hidden: %r' % (out['missingIdentity'],))
     check(out['missingApps'] == {'identity': False, 'appcontrol': True}, 'Classes: Application Control not installed - said')

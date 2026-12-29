@@ -107,7 +107,7 @@
                     <ValidationMessage>A port number, a name, an alias of ports or a range.</ValidationMessage>
                 </destination_port>
                 <!--
-                    The groups and users of os-useridentity (top-08): its rows, by their uuid
+                    The groups and users of os-useridentity: its rows, by their uuid
                     (FieldTypes/UserIdentityField.php); their tables are the class's source, so Source stays
                     any beside them (TrafficPriority.php). None by default.
                 -->
@@ -117,7 +117,7 @@
                     <ValidationMessage>Choose groups and users of User Identity, or none.</ValidationMessage>
                 </users>
                 <!--
-                    The applications (svc-2-12) and categories (top-08) of os-appcontrol, by the names nDPI
+                    The applications and categories of os-appcontrol, by the names nDPI
                     gives them (FieldTypes/AppControlField.php); their tables are the class's destination,
                     so Destination stays any beside them. None by default.
                 -->

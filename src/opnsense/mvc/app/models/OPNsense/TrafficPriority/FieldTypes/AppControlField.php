@@ -20,8 +20,8 @@ use OPNsense\Core\Config;
 use OPNsense\TrafficPriority\Sources;
 
 /**
- * The applications of os-appcontrol a class takes (svc-2-12) - or, with <Kind>category</Kind>, its
- * categories (top-08): those Application Control keeps a pf table for now, its own aliases in Firewall:
+ * The applications of os-appcontrol a class takes - or, with <Kind>category</Kind>, its
+ * categories: those Application Control keeps a pf table for now, its own aliases in Firewall:
  * Aliases (OPNsense\TrafficPriority\Sources::appTables()), each by the name nDPI gives it - the key
  * os-appcontrol's own settings keep - and labelled with it. Application Control makes a table for every
  * category of the installed nDPI while it classifies, and one for each application chosen there - in its

@@ -91,6 +91,11 @@
     "OPNsense/Firewall/Alias/aliases/alias",
     "OPNsense/TrafficShaper"
   ],
+  "texts": {
+    "/usr/local/etc/inc/filter.inc": [
+      "FileObject('/tmp/rules.debug', 'a+e', 0600, LOCK_EX)"
+    ]
+  },
   "unchecked": {
     "/usr/local/opnsense/mvc/app/models/OPNsense/AppControl/AppControl.xml": "os-appcontrol's",
     "/usr/local/opnsense/mvc/app/models/OPNsense/UserIdentity/UserIdentity.xml": "os-useridentity's",
