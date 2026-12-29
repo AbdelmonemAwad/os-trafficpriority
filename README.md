@@ -34,7 +34,7 @@ Priority for chosen traffic - voice, games, the firewall's own management. The g
 
 > **1.0.6, the latest release (2026-12-29):** one run at a time for the switch's queues, and a switch that
 > gives no answer is no longer taken for none ([its
-> notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.6)). 1.0.5 (2026-12-27)
+> notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.6)). 1.0.5 (2026-12-26)
 > brought the self-check.
 >
 > **1.0.4 (2026-12-22):** what the rules hook leaves out at a filter reload, and
