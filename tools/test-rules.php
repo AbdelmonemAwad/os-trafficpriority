@@ -576,7 +576,7 @@ namespace {
     check($keys->seen === [[Marking::markKey()]], 'the hook writes the mark with markKey()\'s key: ' . json_encode($keys->seen));
 
     /*
-     * Groups and users of os-useridentity, applications and categories of os-appcontrol (svc-2-12, top-08):
+     * Groups and users of os-useridentity, applications and categories of os-appcontrol:
      * their tables - aliases of type External those plugins write, found here in config.xml - as a class's
      * source and destination, written by OPNsense's Rule as the aliases' macros; nothing while one side has
      * no table, never a rule widened to every source or destination. The same cases as

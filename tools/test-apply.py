@@ -23,14 +23,21 @@ pf refused leaving the switch as it is; nothing at all without os-xgs-npu; clear
 removal; and the outcome kept for the page. And a class the reload left idle - its groups and users with
 no table - keeping its place, as the rules hook keeps it, by the reload's record of it in the rules file;
 one the file holds neither a rule nor a record for has none, whatever config.xml holds since - a class with
-no table and something else wrong with it among them, which the hook gives no place either.
+no table and something else wrong with it among them, which the hook gives no place either. Then a switch
+tool that is there and gives no answer, which is not a model it does not write; two runs at once, a run cut
+short, one waiting while the plugin is removed; a filter reload under way, whose lock OPNsense holds; an
+empty settings file, and one that cannot be written.
 
     python3 tools/test-apply.py"""
+import fcntl
+import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPLY = os.path.join(ROOT, 'src', 'opnsense', 'scripts', 'trafficpriority', 'apply.py')
@@ -47,13 +54,20 @@ def check(name, got, want):
     print('%s %s%s' % ('ok  ' if ok else 'FAIL', name, '' if ok else ' - got %r, want %r' % (got, want)))
 
 
-# The switch tool: "can" answers model.json; "apply" and "clear" write down the call, what the settings
-# file held then and what the page was told then, and answer with answer.json's exit, stdout and stderr,
-# after its sleep; clear removes the settings file when it succeeds, as the real one does first.
+# The switch tool: "can" answers model.json, or as can.json says; "apply" and "clear" write down the call,
+# what the settings file held then and what the page was told then, and answer with answer.json's exit,
+# stdout and stderr, after its sleep (slow: of this command alone); clear removes the settings file when it
+# succeeds, as the real one does first.
 TOOL = r'''import json, os, sys, time
 d = os.environ['FAKE_DIR']
 cmd = sys.argv[1]
 if cmd == 'can':
+    if os.path.exists(os.path.join(d, 'can.json')):
+        answer = json.load(open(os.path.join(d, 'can.json')))
+        time.sleep(answer.get('sleep', 0))
+        sys.stdout.write(answer.get('out', ''))
+        sys.stderr.write(answer.get('err', ''))
+        sys.exit(answer.get('rc', 0))
     print(open(os.path.join(d, 'model.json')).read())
     sys.exit(0)
 settings = os.environ['TP_SWITCH_SETTINGS']
@@ -62,7 +76,7 @@ told = json.load(open(os.environ['TP_RESULT'])).get('status') if os.path.exists(
 with open(os.path.join(d, 'calls'), 'a') as f:
     f.write(json.dumps([cmd, json.loads(held) if held else None, told]) + '\n')
 answer = json.load(open(os.path.join(d, 'answer.json'))) if os.path.exists(os.path.join(d, 'answer.json')) else {}
-time.sleep(answer.get('sleep', 0))
+time.sleep(answer.get('sleep', 0) if answer.get('slow', cmd) == cmd else 0)
 if cmd == 'clear' and os.path.exists(settings):
     os.remove(settings)
 sys.stdout.write(answer.get('out', ''))
@@ -121,6 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
              'TP_SWITCH_SETTINGS': os.path.join(tmp, 'db', 'switch-qos.json'),
              'TP_SWITCH_STATE': os.path.join(tmp, 'db', 'switch-qos.state'),
              'TP_RESULT': os.path.join(tmp, 'tp', 'hardware.json'), 'TP_PROJECT': os.path.join(tmp, 'XGS.xml'),
+             'TP_LOCK': os.path.join(tmp, 'tp', 'apply.lock'),
              'TP_RULES': os.path.join(tmp, 'rules.debug'), 'TP_RULES_ERROR': os.path.join(tmp, 'rules.error')}
     env = dict(os.environ, TP_PYTHON=sys.executable, FAKE_DIR=tmp, TP_SWITCH_TIMEOUT='3', **paths)
 
@@ -327,12 +342,208 @@ with tempfile.TemporaryDirectory() as tmp:
     os.remove(paths['TP_PROJECT'])
     os.rename(tool + '.gone', tool)
 
+    # a switch tool that is there and gives no answer: nothing known of the switch, so it is left as it is
+    def unanswered(can_says):
+        """apply where "can" answers so, with the queues set before: the run, the calls, whether the settings
+        file is what it was, and what the page is told"""
+        given(config(classes=both), ruled=rules(both))
+        run()
+        before = settings()
+        given()
+        with open(os.path.join(tmp, 'can.json'), 'w', encoding='utf-8') as handle:
+            json.dump(can_says, handle)
+        got = run()
+        return got['status'], got['message'], calls(), settings() == before and before is not None, \
+            result()['status'], result()['why_not']
+
+    left = 'the switch is left as it is: '
+    check('"can" fails: nothing put back, nothing written, said with its words - not taken for a model without a switch',
+          unanswered({'rc': 1, 'err': 'ModuleNotFoundError: No module named \'json\'\n'}),
+          ('failed', left + 'ModuleNotFoundError: No module named \'json\'', [], True, 'failed', 'unknown'))
+    check('"can" runs out of time: the same', unanswered({'sleep': 6}),
+          ('failed', left + 'the switch tool did not finish within 3 s', [], True, 'failed', 'unknown'))
+    check('"can" ends well and says nothing of the kind: the same',
+          [unanswered({'out': text})[1:] for text in ('', 'busy\n', '[]\n')],
+          [(left + 'the switch tool gave no answer', [], True, 'failed', 'unknown')] * 3)
+    none = {'assembly': '', 'family': '', 'writes': False, 'why': 'no-switch', 'ports': [], 'devices': {}, 'entries': 2}
+    check('"can" could not tell the model - no assembly - where it set the switch before: the same',
+          unanswered({'out': json.dumps(none)}),
+          ('failed', left + 'the switch tool could not tell which appliance this is', [], True, 'failed', 'unknown'))
+    given()
+    with open(os.path.join(tmp, 'can.json'), 'w', encoding='utf-8') as handle:
+        json.dump({'rc': 1}, handle)
+    check('plan: a switch tool that gives no answer said as such', run('plan')['why_not'], 'unknown')
+    given(config(on='0'))
+    check('Traffic Priority off: what it set put back, whatever "can" says', (run()['message'], calls(), settings()),
+          ('cleared', [['clear', None, 'running']], None))
+    os.remove(os.path.join(tmp, 'can.json'))
+    given(config(), ruled=rules(), model=none)
+    check('no assembly, and nothing of this plugin\'s in the switch: no switch here, as before',
+          (run(), calls(), result()['why_not']), ({'status': 'ok', 'message': 'nothing'}, [], 'no-switch'))
+
+    # two runs at once: Apply pressed again, with other settings, while the first is setting the switch
+    def start(*args, **more):
+        return subprocess.Popen([sys.executable, APPLY] + list(args), env=dict(env, **more), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+
+    def ended(run_):
+        out, err = run_.communicate(timeout=60)
+        try:
+            return json.loads(out)
+        except ValueError:
+            return {'stdout': out, 'stderr': err, 'rc': run_.returncode}
+
+    def until(what, seconds=20):
+        """waits for it: a run beside this one is that far"""
+        give_up = time.monotonic() + seconds
+        while time.monotonic() < give_up:
+            if what():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def told():
+        try:
+            return result()['status']
+        except (OSError, ValueError):
+            return None
+
+    given(config(classes=both[:1]), ruled=rules(both[:1]), answer={'sleep': 3})
+    first = start(TP_SWITCH_TIMEOUT='30')
+    until(lambda: len(calls()) == 1)
+    with open(os.path.join(tmp, 'answer.json'), 'w', encoding='utf-8') as handle:
+        json.dump({}, handle)
+    second = start()
+    time.sleep(1)
+    with open(paths['TP_CONFIG'], 'w', encoding='utf-8') as handle:
+        handle.write(config(classes=both))
+    with open(paths['TP_RULES'], 'w', encoding='utf-8') as handle:
+        handle.write(rules(both))
+    check('two runs at once: the second waits for the first', (len(calls()), told()), (1, 'running'))
+    check('...both end well', (ended(first), ended(second)), ({'status': 'ok', 'message': 'applied'},) * 2)
+    check('...the switch, its settings file and the page end with the settings saved last',
+          ([len(c[1]['classes']) for c in calls()], len(settings()['classes']), len(result()['conf']['classes'])),
+          ([1, 2], 2, 2))
+
+    # a run that does not end: the next one gives up, and leaves what the page is told to the one under way
+    with open(paths['TP_LOCK'], 'a', encoding='utf-8') as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        given(config(classes=both), ruled=rules(both))
+        kept = result()
+        check('a run under way that does not end: the next gives up after its wait, said, nothing done',
+              (ended(start(TP_WAIT='1')), calls(), result() == kept),
+              ({'status': 'failed', 'message': 'another run did not end within 1 s: nothing done'}, [], True))
+        # the plugin's removal takes the lock's file with it: a run that waited behind it does nothing
+        waiting = start()
+        time.sleep(1)
+        os.remove(paths['TP_LOCK'])
+    check('a run that waited while the plugin was removed: nothing done', (ended(waiting), calls(), result() == kept),
+          ({'status': 'failed', 'message': 'Traffic Priority was removed meanwhile: nothing done'}, [], True))
+
+    # a run cut short: "running" is no longer true once nobody holds the lock, and the next run goes ahead
+    spec = importlib.util.spec_from_file_location('apply', APPLY)
+    module = importlib.util.module_from_spec(spec)
+    os.environ.update(paths)
+    spec.loader.exec_module(module)
+    given(config(), ruled=rules(), answer={'sleep': 4})
+    cut = start()
+    until(lambda: len(calls()) == 1)
+    check('a run under way: the page is told it runs', module.outcome()['status'], 'running')
+    cut.send_signal(signal.SIGKILL)
+    cut.communicate()
+    check('a run cut short: the file still says running, and the page is told it did not get to its end',
+          (told(), module.outcome()['status'], module.outcome()['said'], module.outcome()['time'] == result()['time']),
+          ('running', 'failed', 'the run did not get to its end: Apply again', True))
+    given()
+    check('...and the next run goes ahead', (run(), module.outcome()['status']), ({'status': 'ok', 'message': 'applied'}, 'applied'))
+    os.remove(paths['TP_LOCK'])
+    check('no lock file - no run since the plugin came: what was kept is told as it is', module.outcome()['status'], 'applied')
+    order = []
+    real = module.os.fsync, module.os.replace
+    module.os.fsync = lambda fd: order.append('on the disk') or real[0](fd)
+    module.os.replace = lambda old, new: order.append('put in place') or real[1](old, new)
+    module.write_settings({'owner': 'os-trafficpriority'})
+    module.os.fsync, module.os.replace = real
+    check('the settings file: on the disk before it takes the old one\'s place', order, ['on the disk', 'put in place'])
+
+    # a filter reload under way: OPNsense holds a lock on the rules file from its start until pf has answered,
+    # and empties it before it writes it
+    def reloading(written, error=None, ends=True):
+        """apply started while a reload holds the file, emptied; the reload then writes it, and why pf refused it,
+        and ends - or holds it on, longer than apply waits"""
+        given(config(classes=both), ruled=rules(both))
+        run()
+        given()
+        with open(paths['TP_RULES'], 'r+', encoding='utf-8') as reload_:
+            fcntl.flock(reload_, fcntl.LOCK_EX)
+            reload_.truncate(0)
+            going = start(TP_RELOAD_WAIT='60' if ends else '2')
+            time.sleep(1.5)
+            reload_.write(written)
+            reload_.flush()
+            if error is not None:
+                with open(paths['TP_RULES_ERROR'], 'w', encoding='utf-8') as handle:
+                    handle.write(error)
+            got = None if ends else ended(going)
+        return got or ended(going), [c[0] for c in calls()], result()['status']
+
+    check('a filter reload under way: waited for, not read as a rules file with no class in it',
+          reloading(rules(both)), ({'status': 'ok', 'message': 'applied'}, ['apply'], 'applied'))
+    check('...and one pf refuses is not taken for one it loaded',
+          reloading(rules(both), 'There were error(s) loading the rules'),
+          ({'status': 'failed', 'message': 'pf refused the rule set of the last filter reload: the switch is left as it is'},
+           [], 'refused'))
+    os.remove(paths['TP_RULES_ERROR'])
+    check('...one that does not end: the file read as it is after the wait', reloading(rules(both), ends=False),
+          ({'status': 'ok', 'message': 'applied'}, ['apply'], 'applied'))
+
+    # an empty settings file, or one of zeros - what a power cut can leave - is nobody's; one that is something
+    # else is not overwritten
+    for what, text in (('empty', ''), ('of zeros', '\0' * 64), ('of a line break', '\n')):
+        given(config(), ruled=rules())
+        with open(paths['TP_SWITCH_SETTINGS'], 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        check('a settings file %s: written again' % what, (run()['status'], settings()['owner']), ('ok', 'os-trafficpriority'))
+    for text in ('{"classes": []}\n', 'not JSON\n'):
+        given()
+        with open(paths['TP_SWITCH_SETTINGS'], 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        check('a settings file that names no owner, %r: not overwritten' % text,
+              (run()['status'], calls(), open(paths['TP_SWITCH_SETTINGS'], encoding='utf-8').read()), ('failed', [], text))
+    os.remove(paths['TP_SWITCH_SETTINGS'])
+
+    # a settings file that cannot be written: said, and kept for the page, not left "running"
+    os.mkdir(paths['TP_SWITCH_SETTINGS'] + '.new')
+    given()
+    got = run()
+    check('a settings file that cannot be written: failed, with the reason, on the page too',
+          (got.get('status'), 'could not be written' in got.get('message', ''), calls(), result()['status'],
+           result()['said'] == got.get('message')), ('failed', True, [], 'failed', True))
+    os.rmdir(paths['TP_SWITCH_SETTINGS'] + '.new')
+
     # clear, at the plugin's removal
     given(config(), ruled=rules())
     run()
     check('clear: its own put back, the settings file gone first, the outcome gone',
           (run('clear'), calls()[-1], os.path.exists(paths['TP_RESULT'])),
           ({'status': 'ok', 'message': 'cleared'}, ['clear', None, 'applied'], False))
+    check('clear: the lock\'s file gone with it', os.path.exists(paths['TP_LOCK']), False)
+    given(config(), ruled=rules(), answer={'sleep': 1.5, 'slow': 'apply'})
+    going = start()
+    until(lambda: len(calls()) == 1)
+    removal = run('clear')
+    check('clear while a run sets the switch: waited for, then put back, and nothing of the run left after it',
+          (ended(going)['message'], removal['message'], [c[0] for c in calls()], settings(),
+           os.path.exists(paths['TP_RESULT']), os.path.exists(paths['TP_LOCK'])),
+          ('applied', 'cleared', ['apply', 'clear'], None, False, False))
+    given(config(), ruled=rules())
+    run()
+    with open(paths['TP_LOCK'], 'a', encoding='utf-8') as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        given()
+        check('clear beside a run that does not end: put back all the same, after its wait',
+              (ended(start('clear', TP_WAIT='1')), [c[0] for c in calls()], settings()),
+              ({'status': 'ok', 'message': 'cleared'}, ['clear'], None))
     given(answer={'rc': 0})
     check('clear with nothing of its own: nothing asked', (run('clear')['status'], calls()), ('ok', []))
 

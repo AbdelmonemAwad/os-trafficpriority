@@ -20,7 +20,7 @@
         Flows (45), whose connections it marks, and before the family's other plugins, whose 50 to 58
         are all taken. place-menu.sh copies this file, or own.xml, to the model's Menu/Menu.xml.
     -->
-    <XGS VisibleName="XGS" cssClass="fa fa-microchip fa-fw" order="35">
+    <XGS VisibleName="XGS" cssClass="fa fa-microchip" order="35">
         <TrafficPriority order="47" VisibleName="Traffic Priority" cssClass="fa fa-arrow-up-wide-short fa-fw" url="/ui/trafficpriority"/>
     </XGS>
 </menu>

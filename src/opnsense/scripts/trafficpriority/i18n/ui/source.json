@@ -17,6 +17,7 @@
  "(the switch's step below the pipe's %s)",
  "A class marks connections that come in on its interfaces and match it with its DSCP, both ways, written by pf. A connection keeps the mark it opened with: a change reaches new connections.",
  "A description cannot end with a backslash: pf would read the next line of the rules file as part of it.",
+ "A marked connection through an IPsec tunnel stays with the host too. While a class has a queue in the switch, every IPv4 connection has a mark, so the host carries every IPv4 connection that goes through a tunnel.",
  "A minimum cannot be kept beside a strict class: give each class with a switch queue a minimum, or none.",
  "A minimum is held by the switch queues, which take the first two DSCPs in the order of the list - classes that mark IPv4 above Best Effort and make a rule. The DSCP of this class is not one of them.",
  "A name for the class, shown after \"Traffic Priority:\" in OPNsense's rules file, /tmp/rules.debug. It cannot end with a backslash.",

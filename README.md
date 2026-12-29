@@ -35,7 +35,7 @@ Priority for chosen traffic - voice, games, the firewall's own management. The g
 > **1.0.4, the latest release (2026-12-22):** what the rules hook leaves out at a filter reload, and
 > why, is written to the system log under the plugin's own name, `trafficpriority`
 > ([How a class marks its connections](#how-a-class-marks-its-connections)). 1.0.3 (2026-12-20) changed
-> comments and usage lines only; 1.0.2 (2026-11-30) added phase 0's measurements of the switch's queues
+> comments and usage lines only; 1.0.2 (2026-11-30) added measurements of the switch's queues
 > and the notes on a limit followed from Firewall: Shaper, with nothing the plugin writes changed.
 >
 > **1.0.0, the first release (2026-11-18).** The first part is here: classes of connections, each
@@ -89,7 +89,8 @@ Priority for chosen traffic - voice, games, the firewall's own management. The g
   as an XGS 3300 on OPNsense 26.7.9 showed, a class's EF on the wire. So an owner's normalization
   rule setting any mark on connections coming in is counted too. When pf refused the rule set of the
   last filter reload, or the running OPNsense has no key to write the mark with, the page says so
-  rather than that nothing was applied yet. And each class's **Switch queue**: queue 7 or 6, strict
+  rather than that nothing was applied yet; and where pf could not be asked, a class is not known and
+  has no counts, rather than not loaded and 0. And each class's **Switch queue**: queue 7 or 6, strict
   or weighted with its minimum, or why it has none - pf alone (the switch's two places taken), Best
   Effort, IPv6, or no switch os-xgs-npu sets on this appliance. A card says how many DSCPs have a
   queue, and what the last Apply did with the switch. And **Their tables**: each group, user,
@@ -265,7 +266,13 @@ switch tool (`scripts/xgs/switch_qos.py`): `scripts/trafficpriority/apply.py` de
 and writes it into the tool's settings file, `/var/db/os-xgs-npu/switch-qos.json`, and the tool sets it,
 keeps what it found, and sets it again after every boot of the coprocessor, whose boot erases the
 switch's registers. Apply runs it in the background after the filter reload; the page says while it
-runs and what it did.
+runs and what it did. One run goes at a time: with Apply pressed again meanwhile, the next one waits for
+the one before it and reads the settings after it, so the switch ends with what was saved last. A run cut
+short, by a restart say, is told as failed, and Apply sets the switch again.
+
+When the switch tool gives no answer - it failed, or ran out of time - the switch is left as it is, and the
+page says that it is not known what is set there, with the tool's own words. That is not taken for a model
+without a switch, on which what was set before is put back.
 
 - **why the switch needs telling** - every frame the coprocessor sends into its switch waits in queue
   0, marked or not
@@ -294,7 +301,8 @@ runs and what it did.
   put 83,771 frames of replies marked EF into queue 7. Connections the firewall opens itself are not
   among them: the rule, as the classes', is read where connections come in. Its `label` is
   `trafficpriority-clear`, and the switch is given the classes' DSCPs only while the rules file holds
-  it;
+  it. The host then carries every IPv4 connection that goes through an IPsec tunnel
+  ([On a Sophos XGS](#on-a-sophos-xgs));
 - **strict, or minimums** - classes in the switch without a minimum are strict: their queues go before
   every other, top queues first (7, then 6), and can take a whole port - the stream above did. With
   minimums they are weighted: under full load each queue keeps at least its part of the port, and the
@@ -326,7 +334,8 @@ runs and what it did.
   that loads it and flushes it at once if it does not read as written; reads the vendor's entries
   beside ours before and after it writes, and does not keep a run during which they changed; and reads
   entries 3 and 255, port 0's mode and its pause again whenever the page asks the status - the card
-  says so when they no longer hold what Apply set;
+  says so when they no longer hold what Apply set, and that it is not known when the switch gave no
+  answer;
 - **putting back** - Traffic Priority switched off, or removed, takes its settings file for the switch
   away first, then os-xgs-npu puts back what it set, as it found it. What cannot be put back is never
   set again: it stays in os-xgs-npu's state, put back at the next boot of the coprocessor, and the page
@@ -415,6 +424,13 @@ What was measured: with this plugin's class on an XGS 3300, and before it, by
   class, on either appliance, so pf writes it there and the connection is not forwarded in hardware
   ([flow-dscp6-2026-10-24](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/flow-dscp6-2026-10-24.md)).
   That is why a class is IPv4 unless told otherwise;
+- **a marked connection through an IPsec tunnel stays with the host** - what the fast path does with the
+  mark of a packet it encrypts or decrypts has not been measured, so the drivers leave such a connection
+  with the host, where pf writes the mark
+  ([os-xgs-npu#1507](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1507)). While a class has a queue
+  in the switch every IPv4 connection has a mark, so none of them that goes through a tunnel is forwarded
+  in hardware. Seen on an XGS 3300 on 2026-12-27: with the rule that sets 0 loaded, a connection through
+  the tunnel was not in the driver's table; without that one rule it was;
 - **the switch queues every frame from the coprocessor in queue 0** - marked or not, whatever port 0's
   ingress map says
   ([qsched-2026-10-25](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/qsched-2026-10-25.md)),
@@ -484,7 +500,7 @@ stays counted while it is open.
 ## What is tested
 
 On 2026-11-17, from the first part's branch ([#3](https://github.com/AbdelmonemAwad/os-trafficpriority/pull/3), which became 1.0.0) - on a lab appliance first, then the checks, whose counts below are
-main's, last run in the repository's checks on 2026-12-22 at 3bccf5d4:
+of 2026-12-27, under Python 3.14, PHP 8.5 and node 24:
 
 - **on an XGS 3300** - the second of the lab's, with OPNsense 26.7.9_1 and os-xgs-npu's main, that
   branch's files where the installer puts them, at 12:14 UTC: a class on F2 marking UDP to an
@@ -511,17 +527,25 @@ main's, last run in the repository's checks on 2026-12-22 at 3bccf5d4:
 - **system log** (since 1.0.4) - `tools/test-log.php`, 11 checks: the hook's lines under the
   plugin's own name, `trafficpriority`, the filter reload's own name put back after each, the hook's
   own fallback where Marking cannot be loaded, and the name held to OPNsense's syslog-ng filters;
-- **the model and the page's API** - `tools/test-mvc.php`, 82 checks, with stand-ins for OPNsense's
+- **the model and the page's API** - `tools/test-mvc.php`, 85 checks, with stand-ins for OPNsense's
   MVC base: each of those refusals at the save, on the field it concerns, a class read whole when
   any field of it changed, and the message of OPNsense's own field type kept where it gave one; the
   status the page is given, an OPNsense with no key for the mark said, why each class makes no rule,
-  and Apply's filter reload;
-- **the page's numbers** - `tools/test-status.py`, 56 checks: `status.py` reading a `rules.debug`, a
+  every class said to be not known where pf could not be asked, and Apply's filter reload;
+- **the page's numbers** - `tools/test-status.py`, 65 checks: `status.py` reading a `rules.debug`, a
   `pfctl -v -s rules` and a `pfctl -v -s states` as OPNsense and pfctl write them, by each class's
   label - a connection with a mark set coming in counted once, the mark printed `set-tos 0x00` as
   pfctl prints every one, one going out or with no mark not counted, and nothing while no class
-  marks - and a rule set pf refused told by `/tmp/rules.error`'s time;
-- **the self-update** - `tools/test-self-update.py`, 45 checks, as os-blocklists has it;
+  marks - and a rule set pf refused told by `/tmp/rules.error`'s time; and of the switch, a run of
+  Apply cut short and a tool that gave no answer, each passed on as what it is, and the switch read again
+  for one page at a time and never beside a run of Apply;
+- **config.xml while it is saved** (2026-12-27) - `tools/test-config-read.py`, 16 checks: each script that reads it
+  asked while OPNsense saves it, when the file is first empty and then without its end; one that stays so,
+  and one that is not there, said as before;
+- **how a release is laid down** (2026-12-27) - `tools/test-copy-files.py`, 41 checks: each file whole, by a
+  rename, and none of them where the disk has no room for all; the release keys it holds and no other; and what
+  the package's removal takes of a release installed over it;
+- **the self-update** - `tools/test-self-update.py`, 49 checks, as os-blocklists has it;
 - **the switch's queues** (2026-11-19) - `tools/test-rules.php` writes, on an XGS 3300 with the switch
   tool, while a class has a queue in the switch, one rule setting every IPv4 connection's DSCP to 0
   before every class's rule, and none while none has - a class that makes no rule, Best Effort or CS1,
@@ -532,12 +556,16 @@ main's, last run in the repository's checks on 2026-12-22 at 3bccf5d4:
   turn, 128 at most. `tools/test-shaper-map.py`, 58 checks: Firewall: Shaper configurations - pipes with
   a bandwidth, a mask and a scheduler, queues with weights and masks, rules by interface, direction,
   addresses, ports and DSCP, one after another on an interface - and for each rule what the switch takes,
-  the limit's step, and why the rest stays with the host. `tools/test-apply.py`, 35 checks: `apply.py`
+  the limit's step, and why the rest stays with the host. `tools/test-apply.py`, 64 checks: `apply.py`
   with a stand-in for os-xgs-npu's switch tool - the settings written and applied, "running" while it
   runs, a refusal said in the tool's words, a tool out of time or without a word, a refused plan or a
   rule set pf refused, a rules file without the rule setting DSCP 0, what the plugin set put back when
   it is off, on the XGS 136 family or removed - its settings file gone first - another plugin's
-  settings neither overwritten nor cleared, an os-xgs-npu without the switch tool. And in
+  settings neither overwritten nor cleared, an os-xgs-npu without the switch tool; a tool that fails, runs
+  out of time or cannot tell the model when it is asked what the switch can do, nothing set or put back;
+  two runs at once, the later one last and with the settings saved last; a run cut short, one beside the
+  plugin's removal, one beside a filter reload that ends, that pf refuses or that does not end; and a
+  settings file that is empty, or that cannot be written. And in
   `tools/test-mvc.php`, a minimum refused at the save on a
   class without a place, past 100 and beside a strict class; the status read with the switch read again
   for the cards and without for the grids; and Apply setting the switch in the background after the
@@ -564,9 +592,11 @@ main's, last run in the repository's checks on 2026-12-22 at 3bccf5d4:
   installed or not by their model files, how many tables Application Control keeps, and no class idle
   while Traffic Priority is off. `tools/test-hardware.py` and `tools/test-apply.py`: a class the reload
   left idle keeping its place in the switch by that line of the rules file, and the review's P1 given
-  the places the hook gave it. `tools/test-page.py`, 28 checks: the page's script under node - Their
-  tables, In pf - what pf holds first, then what the next filter reload writes - and the switch queue of
-  such a class, the lines that say a plugin is not installed or Application Control keeps no table, and
+  the places the hook gave it. `tools/test-page.py`, 35 checks: the page's script under node - Their
+  tables, In pf - what pf holds first, then what the next filter reload writes, and not known where pf
+  could not be asked - and the switch queue of such a class, the switch queues' card - set, refused, being
+  set, cut short, changed since, not known - the lines that say a plugin is not installed or Application
+  Control keeps no table, and
   what the help, the Applied tab and this README say of a user's table and of the first call to a
   server new to an application's table. `tools/test-install.py`: the model's version step run by
   `install.sh` and by the package's `post-install.sh`, and every test of `tools/` left out of the
@@ -607,7 +637,7 @@ after it:
 
 - **a call to a server already in Zoom's table** (Port8 at 100 Mbit/s by a Firewall: Shaper pipe, a class
   for Zoom marked EF): the call at 40.0 Mbit/s with nothing lost beside 120 Mbit/s of download, queue 7 and
-  the TCAM entry counting its datagrams; without the class it lost 37 % (24.6 Mbit/s), as phase 2 measured;
+  the TCAM entry counting its datagrams; without the class it lost 37 % (24.6 Mbit/s), as measured before;
 - **a first call to a server new to the table**: it stayed in queue 0 for its whole life while the server
   joined the table 55 s in, and a second stream to it was marked;
 - **a minimum** of 30 for the call: Port8 weighted, port 0's pause turned off by the switch tool at the
@@ -723,9 +753,30 @@ beside it; the box was put back after it, and os-xgs-npu's `verify.sh` found 15 
   the TCAM after it, the agent reported F2's empty cage up for 3 min 10 s. Both are the shared bus of
   os-xgs-npu #639 and #706, so the windows that would have followed were not run.
 
-Not tested: IPv6 on an appliance; the page in a browser; of the second part, what the second XGS 3300
-did not measure on 2026-11-19 ([The switch's queues](#the-switchs-queues)); and a real video call. Of
-the switch's queues: on the XGS 136,
+On the second XGS 3300, OPNsense 26.7.11, on 2026-12-29, 1.0.5 first and then this code, with two classes in
+the switch, EF and AF41:
+
+- **a switch tool that gives no answer** when it is asked what the switch can do - 1.0.5 put the queues back
+  and its Apply ended with "ok"; this code leaves the switch as it is, and the card says so in the tool's
+  words;
+- **Apply pressed while another run sets the switch**, that one held there for 50 seconds, a class switched on
+  in between - with 1.0.5 both ran at once, and the card said "changed since the last Apply" when they had
+  ended; with this code the second waited, and both classes were in the switch, "set by Apply";
+- **a run killed while it sets the switch** - the card says that the run did not get to its end, and Apply
+  sets it;
+- **an Apply beside a filter reload** that keeps the rules file empty for 15 seconds - 1.0.5 found no class
+  in it and put the queues back; this code waited and set them;
+- **the switch's settings file emptied**, as a power cut can leave it - 1.0.5 took it for another plugin's and
+  refused; this code writes it again;
+- **three pages open at once** - each asks the switch whether it still holds what Apply set. Six times over,
+  10 of 18 answers said with 1.0.5 that it did not, which was wrong: the questions read each other's words.
+  With this code they wait for each other, and none was wrong.
+
+The page's tabs were opened in a browser there, in English and in Arabic, and on an XGS 136, with no error in
+its console.
+
+Not tested: IPv6 on an appliance; of the second part, what the second XGS 3300 did not measure on 2026-11-19
+([The switch's queues](#the-switchs-queues)); and a real video call. Of the switch's queues: on the XGS 136,
 the class's window run twice more - not run once a port was reported down; a link that really goes
 down on Port8 - taking the port down administratively, on either appliance, kept the carrier, and a real
 loss needs the cable pulled at the box; and, with os-xgs-npu's change, a TCP stream out of another port
@@ -745,7 +796,8 @@ sh install/install.sh
 It checks the PHP and the rules hook with `php -l` and the Python with `py_compile` before anything
 is copied, then copies `src/` onto `/usr/local`, puts the page in the menu (`place-menu.sh`: XGS with
 os-xgs-npu, Firewall without), reloads the filter and records the commit for the self-update. Safe to
-run again: the settings in config.xml are kept. Nothing is marked until Enabled is on and a class is
+run again: the settings in config.xml are kept, and where the disk has no room for the new files, the
+ones before stay as they were. Nothing is marked until Enabled is on and a class is
 applied.
 
 `sh install/uninstall.sh` removes the plugin, reloads the filter, and says whether pf still holds any
@@ -792,9 +844,11 @@ update, the firewall short of memory or room - is no failure: every part stays a
 a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
 with the library still left out, has failed.
 
-The self-checks of all the plugins installed look one after another, never all at once. The record of the
-last one is `/var/db/os-trafficpriority/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
-behaves with real traffic.
+The self-checks of all the plugins installed look one after another, so that they do not load the firewall
+together; one that has waited half an hour for its turn looks all the same. The record of the
+last one is `/var/db/os-trafficpriority/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
+behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
+reaches anyone.
 
 <!-- selfcheck: end -->
 

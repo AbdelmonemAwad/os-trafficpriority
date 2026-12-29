@@ -45,7 +45,7 @@ WHAT THE SWITCH CAN DO, measured by os-xgs-npu on the second XGS 3300 (2026-11-1
   - the key is IPv4's: an IPv6 class's frames stay in queue 0.
 
 STRICT, OR MINIMUMS - NOT BOTH. With no minimum, a place's DSCP is strict: it goes first, before every
-other queue, top queues first (7, then 6), and can take a whole port - phase 0 measured a bulk stream
+other queue, top queues first (7, then 6), and can take a whole port - the first lab measured a bulk stream
 marked EF taking 912 to 984 Mbit/s and leaving an unmarked one 0 to 31. With minimums, the places'
 queues are weighted: under full load each keeps at least its part of a port, and the rest of the
 traffic (queue 0) keeps what is left. A strict queue beside a weighted one would go before it and leave
@@ -72,11 +72,14 @@ a stream out of Port6 falling from 934 Mbit/s to between 5.3 and 257, where with
 """
 
 import re
+import time
 import xml.etree.ElementTree as ET
 
 ENTRIES = 2                 # TCAM entries 3 and 255: the switch tool's two places
 NO_SEQUENCE = 100000        # Marking::NO_SEQUENCE: a class whose sequence cannot be read goes first
 MAX_TURNS = 128             # the chip's weight table
+SAVE_WAIT = 5.0             # seconds a save of config.xml under way is waited for, at most
+SAVE_LOOK = 0.1             # and between two looks at it meanwhile
 BELOW = {0: 'best-effort', 1: 'below-default', 8: 'below-default'}     # Hardware::BELOW
 CLEAR = re.compile(r'label "trafficpriority-clear"')       # Hardware::LABEL
 LABELED = re.compile(r'label "trafficpriority-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"')
@@ -286,9 +289,27 @@ def turns(percent):
     return out
 
 
+def config_root(path):
+    """config.xml's root element. OPNsense saves the file in place: Config::save() empties it, builds the new text
+    and only then writes it, so a read that meets a save finds nothing in it, or a text without its end. It is
+    looked at again until it is whole, SAVE_WAIT seconds at most; one that stays broken is an error, as it is to
+    ET.parse(), and one that is not there is one at once. It is read in one piece: a save between two would
+    spoil what began whole. OPNsense's lock is not waited for: a page's action holds it over a whole file."""
+    give_up = time.monotonic() + SAVE_WAIT
+    while True:
+        try:
+            with open(path, 'rb') as handle:
+                text = handle.read()
+            return ET.fromstring(text)
+        except ET.ParseError:
+            if time.monotonic() >= give_up:
+                raise
+        time.sleep(SAVE_LOOK)
+
+
 def config(path):
     """config.xml's root element, or None."""
     try:
-        return ET.parse(path).getroot()
+        return config_root(path)
     except (OSError, ET.ParseError):
         return None

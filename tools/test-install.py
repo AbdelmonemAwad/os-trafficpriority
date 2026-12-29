@@ -14,8 +14,7 @@
 The scripts are run with sh from a copy of the repository in which their absolute paths are moved
 into the temporary root - /usr/local, PHP's /var/lib/php/tmp, the caches in /tmp, /sbin/pfctl, /usr/sbin/daemon - and
 stand-ins answer for what only a firewall has: service, configctl, pfctl and daemon, each writing down how it
-was called. Two things FreeBSD does otherwise are bridged in the copy, and only those: BSD's
-`cp -R dir/` copies what dir holds, written `dir/.` for GNU's cp, and BSD's `mktemp -t prefix` takes
+was called. One thing FreeBSD does otherwise is bridged in the copy: BSD's `mktemp -t prefix` takes
 a prefix, which a stand-in gives GNU's mktemp. What is checked is what the scripts do: which files
 are laid down and with which modes, where the menu goes, that nothing is copied when a file has a
 syntax error, that the rules hook is gone before the filter reload that takes the classes' rules out
@@ -80,7 +79,6 @@ class Box:
             # a path where one starts, not one inside another (/var/lib/php/tmp/ holds /tmp/ too)
             text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/sbin/pfctl|/usr/sbin/daemon\b|/var/db/)',
                           lambda m: self.fake + m.group(1), text)
-            text = text.replace('cp -R "${HERE}/src/" ', 'cp -R "${HERE}/src/." ')
             with open(path, 'w', encoding='utf-8', newline='\n') as handle:
                 handle.write(text)
         hook = self.fake + HOOK

@@ -514,6 +514,15 @@ namespace {
         'applied: a UUID in upper case in config.xml found in status.py\'s lower-case answer');
     check(($rows['6f3b0e2c-1a4d-4c8e-9b7a-2d5e8f1c3a05']['enabled'] ?? null) === false, 'applied: a class switched off');
     check(Backend::$asked === ['trafficpriority status'], 'applied: the grid asks without reading the switch');
+    check(array_unique(array_column($grid['rows'], 'known')) === [true], 'applied: pf asked - every class known');
+    $silent = ['pf not asked' => json_encode(['pf' => false] + $answer), 'configd giving no answer' => ''];
+    foreach ($silent as $what => $given) {
+        Backend::$answers = ['trafficpriority status' => $given];
+        $unknown = (new ServiceController())->searchAppliedAction()['rows'];
+        $none = count($unknown) === 5 && array_unique(array_column($unknown, 'known')) === [false];
+        check($none, 'applied: ' . $what . ' - every class there and none known, which is not the same as not in pf');
+    }
+    Backend::$answers = ['trafficpriority status' => json_encode($answer)];
     check(($one['switch']['queue'] ?? null) === 7 && $one['switch_not'] === '' && $rows[U2]['switch'] === null,
         'applied: each class\'s switch queue from status.py, none for a class it does not name');
     check(array_column($one['tables'], 'table') === ['uid_alice', ''] && $one['tables'][0]['count'] === 1 && $one['idle'] === '',

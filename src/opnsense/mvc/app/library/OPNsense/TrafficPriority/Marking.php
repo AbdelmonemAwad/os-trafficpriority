@@ -66,7 +66,7 @@ use OPNsense\Firewall\Util;
  *    every connection, both ways, every download with them; the page refuses it at the save, and it is
  *    not written (narrows()).
  *
- * GROUPS AND USERS, APPLICATIONS AND CATEGORIES (svc-2-12, top-08). A class may name groups and users of
+ * GROUPS AND USERS, APPLICATIONS AND CATEGORIES. A class may name groups and users of
  * os-useridentity, and applications and categories of os-appcontrol: their pf tables, which those
  * plugins make and fill, are the rule's source and destination (Sources resolves them at every filter
  * reload; neither plugin's settings or tables are written here):

@@ -25,10 +25,11 @@ And for each class's groups and users, applications and categories (sources.py),
 has none, and how many addresses pf holds in the table now (pfctl -vv -s Tables, once) - and whether
 os-useridentity and os-appcontrol are installed at all.
 
-    status.py
+    status.py          the switch itself not read: what the last Apply did is said from its record
+    status.py check    the switch read again too, when the last Apply set it: whether it still holds that
+                       (checked())
 
-Read only: the switch itself is not read (os-xgs-npu's switch_qos.py show reads it, by hand), nor is
-anything of the other plugins' written.
+Read only: nothing of the switch's nor of the other plugins' is written.
 """
 
 import json
@@ -40,12 +41,14 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply  # noqa: E402
+import hardware  # noqa: E402
 import sources  # noqa: E402
 
-CONFIG = '/conf/config.xml'
+CONFIG = os.environ.get('TP_CONFIG', '/conf/config.xml')
 PFCTL = '/sbin/pfctl'
 RULES = '/tmp/rules.debug'          # the rules the last filter reload gave pf (OPNsense's filter.inc)
 ERRORS = '/tmp/rules.error'         # why pf refused them, when it did (filter.inc:399-437)
+CHECK_WAIT = int(os.environ.get('TP_CHECK_WAIT', '30'))     # seconds another run is waited for (checked())
 LABEL = 'trafficpriority-'          # Marking::LABEL, followed by the class's UUID
 LABELED = re.compile(r'label "' + LABEL + r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"')
 # The counters pfctl -v prints under each rule (pfctl.c:1141-1161 in FreeBSD 15.1): packets and bytes
@@ -80,7 +83,7 @@ def settings(path=None, installed=None):
     installed: whether os-useridentity and os-appcontrol are (sources.installed()'s answer), read from their
     model files when not given."""
     try:
-        root = ET.parse(path or CONFIG).getroot()
+        root = hardware.config_root(path or CONFIG)
     except (OSError, ET.ParseError):
         return None
     own = root.find('OPNsense/TrafficPriority')
@@ -270,21 +273,17 @@ def pf_show(what):
 def switch(config, model, result, rules=None, check=None):
     """The switch's queues for the page: what Apply gives the switch now (apply.decide(), from the rules
     file of the last filter reload), what the last Apply did (its result file) - shown whatever else is
-    said: a put-back or a set that failed, a refusal, a run still going - and whether the two differ,
-    pending. model is what os-xgs-npu's switch tool says of this appliance (apply.can()), None without
-    it. check, when given, is the switch tool's "check": whether entries 3 and 255, port 0's TCAM mode and
-    its pause still hold what Apply set - the coprocessor's network agent shares the TCAM's engine."""
-    decided = apply.decide(ET.parse(config or CONFIG).getroot(), model, apply.rules_text(rules))
-    try:
-        with open(result or apply.RESULT, encoding='utf-8') as handle:
-            last = json.load(handle)
-        if not isinstance(last, dict):
-            last = None
-    except (OSError, ValueError):
-        last = None
+    said: a put-back or a set that failed, a refusal, a run still going or cut short (apply.outcome()) - and
+    whether the two differ, pending. model is what os-xgs-npu's switch tool says of this appliance
+    (apply.can()), None without it; said, its last word where it gave no answer (why_not unknown). check,
+    when given, is the switch tool's "check": whether entries 3 and 255, port 0's TCAM mode and its pause
+    still hold what Apply set - the coprocessor's network agent shares the TCAM's engine."""
+    decided = apply.decide(hardware.config_root(config or CONFIG), model, apply.rules_text(rules))
+    last = apply.outcome(result)
     plan = decided['plan']
     return {
         'why_not': decided['why_not'],
+        'said': (model or {}).get('said', ''),
         'refused': decided['refused'],
         'follow': decided['follow'],
         'classes': plan['classes'],
@@ -296,6 +295,29 @@ def switch(config, model, result, rules=None, check=None):
         'pending': (last or {}).get('status') != 'running' and (last or {}).get('conf') != decided['conf'],
         'check': check,
     }
+
+
+def checked(model):
+    """The switch read again, for the page's cards: whether it still holds what the last Apply set there. None
+    when that Apply set nothing, and while another run has the switch.
+
+    One at a time, under the lock a run of Apply holds: every entry of the switch's table is read and written
+    through the same few registers. On an XGS 3300 on 2026-12-29 the page open twice read one entry's words for
+    the other's and said that the switch had changed, and a run that set the switch while it was being read
+    had an entry refused, as not read back as written."""
+    if not (model or {}).get('writes') or not applied():
+        return None
+    try:
+        with apply.alone(CHECK_WAIT) as busy:
+            # what was waited for may have been a run, which says itself how it ended
+            return check_switch() if not busy and applied() else None
+    except OSError:
+        return None
+
+
+def applied():
+    """Whether the last Apply set the switch."""
+    return (apply.read_outcome() or {}).get('status') == 'applied'
 
 
 def check_switch():
@@ -359,7 +381,7 @@ def keeps(path=None):
     """How many tables Application Control keeps now - its aliases of applications and categories in
     Firewall: Aliases, switched on or off (sources.app_tables()); 0 when config.xml cannot be read."""
     try:
-        root = ET.parse(path or CONFIG).getroot()
+        root = hardware.config_root(path or CONFIG)
     except (OSError, ET.ParseError):
         return 0
     found = sources.aliases(root)
@@ -370,16 +392,8 @@ def main(argv):
     """status.py [check]: with check, the switch is read too - a few reads of the switch tool's, made only
     when the last Apply set it - for the page's cards; the grids ask without."""
     model = apply.can()
-    checked = None
-    if argv == ['check'] and model is not None and model.get('writes'):
-        try:
-            with open(apply.RESULT, encoding='utf-8') as handle:
-                set_ = (json.load(handle) or {}).get('status') == 'applied'
-        except (OSError, ValueError, AttributeError):
-            set_ = False
-        if set_:
-            checked = check_switch()
-    print(json.dumps(status(pf_text=pf_show('rules'), states=pf_show('states'), model=model, check=checked)))
+    read = checked(model) if argv == ['check'] else None
+    print(json.dumps(status(pf_text=pf_show('rules'), states=pf_show('states'), model=model, check=read)))
 
 
 if __name__ == '__main__':

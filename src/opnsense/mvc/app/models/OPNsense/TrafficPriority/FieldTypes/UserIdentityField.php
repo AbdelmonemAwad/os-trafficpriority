@@ -20,7 +20,7 @@ use OPNsense\Core\Config;
 use OPNsense\TrafficPriority\Sources;
 
 /**
- * The groups and users of os-useridentity a class takes (top-08): its group rows and its user rows, read
+ * The groups and users of os-useridentity a class takes: its group rows and its user rows, read
  * from config.xml (OPNsense/UserIdentity), each by its uuid - the key os-useridentity keeps for a row
  * whatever its name becomes - and labelled with its name, its kind and the alias of its table, as
  * os-blocklists' web policies by user offer them. Read from the configuration, not through

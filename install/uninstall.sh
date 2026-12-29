@@ -38,6 +38,11 @@ rm -f /usr/local/etc/rc.syshook.d/start/50-trafficpriority-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-trafficpriority-selfcheck \
     /usr/local/etc/cron.d/trafficpriority-selfcheck \
     /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/TrafficPrioritySelfCheckStatus.php
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/trafficpriority-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-trafficpriority-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-trafficpriority-selfcheck.pkgsave
 # selfcheck: end
 
 rm -rf /var/db/os-trafficpriority
