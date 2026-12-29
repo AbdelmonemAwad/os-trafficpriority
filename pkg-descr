@@ -16,6 +16,10 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.6
+
+* The switch's queues: one run at a time, no answer is not no switch
+
 1.0.5
 
 * A self-check at boot and after every update of OPNsense or of the
