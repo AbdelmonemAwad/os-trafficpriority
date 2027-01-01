@@ -272,6 +272,8 @@ def main():
         print('FAIL the page\'s script under node:\n' + run.stderr[-3000:])
         return 1
     out = json.loads(run.stdout.strip().splitlines()[-1])
+    check('.tabulator-cell[tabulator-field="dscp"] { unicode-bidi: plaintext; ' in open(VOLT, encoding='utf-8').read(),
+          'a DSCP begins as its own words do, so "EF (46)" keeps its order on an Arabic page')
     lines = [plain(x) for x in out['tables'].split('<br/>')]
     check(lines == ['alice (a user): uid_alice (addresses in it now: 1)',
                     'Staff (a group): uid_staff (addresses in it now: 1,234)',
@@ -315,17 +317,17 @@ def main():
           'In pf and the counts where pf could not be asked: not known, and no number - not "written, not loaded" and 0: '
           '%r %r' % (out['inpfUnknown'], out['numbers']))
     cards = out['queues']
-    check(cards['set'] == ['xgs-card ok', '1 of 2', 'set by Apply T', 0] and cards['kept'] == cards['set'] and
+    check(cards['set'] == ['xgs-card ok', '1 of 2', 'set by Apply \u2068T\u2069', 0] and cards['kept'] == cards['set'] and
           cards['pending'][:3] == ['xgs-card warn', '1 of 2', 'changed since the last Apply'],
           'Switch queues: set by the last Apply, held by the switch when read again; a change since: %r' % (cards,))
-    check(cards['running'] == ['xgs-card', 'being set', 'Apply is setting the switch T', 1] and
+    check(cards['running'] == ['xgs-card', 'being set', 'Apply is setting the switch \u2068T\u2069', 1] and
           cards['failed'] == ['xgs-card bad', 'not set', 'last Apply: the run did not get to its end: Apply again', 0] and
           cards['refused'][:2] == ['xgs-card bad', 'not set'] and 'pf refused the rule set' in cards['refused'][2],
           'Switch queues: a run going on asked for again, one cut short not; a refusal in the page\'s words: %r' % (cards,))
     check(cards['none'][:3] == ['xgs-card', 'none set', 'not applied on this model yet: os-xgs-npu only reads its switch'],
           'Switch queues: a model whose switch is not set: %r' % (cards['none'],))
     check(cards['changed'][:3] == ['xgs-card bad', 'changed',
-                                   'the switch no longer holds what Apply set: Apply again (entry:3, pause)'],
+                                   'the switch no longer holds what Apply set: Apply again (\u2068entry:3, pause\u2069)'],
           'Switch queues: read again and changed, what: %r' % (cards['changed'],))
     check(cards['unread'][:3] == ['xgs-card warn', 'not known', 'no answer from the coprocessor'],
           'Switch queues: a switch that gave no answer when read again - not known, not changed: %r' % (cards['unread'],))
