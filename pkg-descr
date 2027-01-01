@@ -16,6 +16,12 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.7
+
+* On an Arabic page the time of the last Apply keeps its order
+* Through a tunnel a class's connections stay with the host, and the
+  others go into hardware
+
 1.0.6
 
 * Where the switch gave no answer when it was asked what it can do,
