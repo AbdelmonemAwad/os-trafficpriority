@@ -31,6 +31,8 @@
     .xgs-card .fa { opacity: 0.35; float: inline-end; font-size: 18px; margin-top: 2px; }
     .xgs-head { padding-top: 5px; padding-bottom: 5px; font-size: 16px; }
     /* KIT-CSS-END */
+    /* a DSCP's cell begins as its own words do: on an Arabic page "EF (46)" stood with the number in front */
+    .tabulator-cell[tabulator-field="dscp"] { unicode-bidi: plaintext; text-align: -webkit-match-parent; text-align: match-parent; }
     /* A grid whose columns fill the width shows a one-pixel sideways bar when no vertical one takes
        the difference; wide screens never need to scroll it sideways. */
     @media (min-width: 768px) {
@@ -325,7 +327,8 @@
                 data.enabled ? "{{ lang._('on') }}" : "{{ lang._('off') }}",
                 on.length + ' ' + "{{ lang._('classes switched on') }}"));
             $cards.append(card(wrong ? 'bad' : (!data.enabled || !on.length ? '' : (held.length === on.length ? 'ok' : 'warn')),
-                'fa-list', "{{ lang._('In pf') }}", held.length + ' / ' + on.length,
+                /* U+2066, U+2069: a page from right to left would write "2 / 3" as "3 / 2" */
+                'fa-list', "{{ lang._('In pf') }}", '\u2066' + held.length + ' / ' + on.length + '\u2069',
                 !data.pf ? "{{ lang._('pf could not be asked') }}" :
                     data.writes_mark === false ? "{{ lang._('this OPNsense writes no mark on a rule') }}" :
                     data.refused ? "{{ lang._('last rule set refused by pf') }}" : "{{ lang._('classes with rules loaded') }}"));
@@ -341,9 +344,12 @@
             /* os-xgs-npu's tool for the switch, or the switch when read again, gave no answer: what is set there
                is not known, neither none nor changed */
             const unread = hw.why_not === 'unknown' || (check.ok === false && !changed.length);
+            /* the time of the last Apply, kept whole (U+2068, U+2069): behind an Arabic letter a browser turns a
+               date's parts round */
+            const time = last.time ? '\u2068' + last.time + '\u2069' : '';
             if (last.status === 'running') {
                 $cards.append(card('', 'fa-sitemap', queues, "{{ lang._('being set') }}",
-                    "{{ lang._('Apply is setting the switch') }}" + ' ' + (last.time || '')));
+                    "{{ lang._('Apply is setting the switch') }}" + ' ' + time));
                 clearTimeout(window.tpAgain);
                 window.tpAgain = setTimeout(refresh, 3000);
             } else if (last.status === 'failed' || last.status === 'refused') {
@@ -355,12 +361,12 @@
                 $cards.append(card('', 'fa-sitemap', queues, "{{ lang._('none set') }}", plain(switchNot[hw.why_not] || hw.why_not)));
             } else if (changed.length) {
                 $cards.append(card('bad', 'fa-sitemap', queues, "{{ lang._('changed') }}",
-                    "{{ lang._('the switch no longer holds what Apply set: Apply again') }}" + ' (' + changed.join(', ') + ')'));
+                    "{{ lang._('the switch no longer holds what Apply set: Apply again') }}" + ' (\u2068' + changed.join(', ') + '\u2069)'));
             } else {
                 $cards.append(card(hw.pending ? 'warn' : (last.status === 'applied' ? 'ok' : ''), 'fa-sitemap', queues,
                     fill("{{ lang._('%s of 2') }}", (hw.dscps || []).length),
                     hw.pending ? "{{ lang._('changed since the last Apply') }}" :
-                        last.time ? "{{ lang._('set by Apply') }}" + ' ' + last.time : "{{ lang._('DSCPs with a queue of their own') }}"));
+                        time ? "{{ lang._('set by Apply') }}" + ' ' + time : "{{ lang._('DSCPs with a queue of their own') }}"));
             }
             $('#tp-refused').toggle(!!data.refused);
             $('#tp-nokey').toggle(data.writes_mark === false);
