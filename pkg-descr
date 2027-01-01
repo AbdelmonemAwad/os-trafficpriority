@@ -16,6 +16,20 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.7
+
+* The page says what happens to a connection through an IPsec tunnel on
+  a Sophos XGS as it is from os-xgs-npu 1.0.0-beta.1 on: one of a class
+  stays with the host, which writes the mark into the tunnel's own
+  header as well, and the others go into hardware. The rules the plugin
+  writes are the same
+* With the interface in Arabic the time of the last Apply keeps its
+  order, and the card "In pf" reads "2 / 3". It was written "3 / 2"
+* The column "Groups and users" is as wide as its name needs
+* The folder of the menu entry can be read by every user after an
+  install from a page too. A web GUI that runs as another user than root
+  would not have shown the entry
+
 1.0.6
 
 * Where the switch gave no answer when it was asked what it can do,
