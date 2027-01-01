@@ -296,8 +296,8 @@ without a switch, on which what was set before is put back.
   put 83,771 frames of replies marked EF into queue 7. Connections the firewall opens itself are not
   among them: the rule, as the classes', is read where connections come in. Its `label` is
   `trafficpriority-clear`, and the switch is given the classes' DSCPs only while the rules file holds
-  it. The host then carries every IPv4 connection that goes through an IPsec tunnel
-  ([On a Sophos XGS](#on-a-sophos-xgs));
+  it. A connection through an IPsec tunnel with that 0 goes into hardware from os-xgs-npu 1.0.0-beta.1
+  on; before, the host carried every one of them ([On a Sophos XGS](#on-a-sophos-xgs));
 - **strict, or minimums** - classes in the switch without a minimum are strict: their queues go before
   every other, top queues first (7, then 6), and can take a whole port - the stream above did. With
   minimums they are weighted: under full load each queue keeps at least its part of the port, and the
@@ -419,13 +419,14 @@ What was measured: with this plugin's class on an XGS 3300, and before it, by
   class, on either appliance, so pf writes it there and the connection is not forwarded in hardware
   ([flow-dscp6-2026-10-24](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/flow-dscp6-2026-10-24.md)).
   That is why a class is IPv4 unless told otherwise;
-- **a marked connection through an IPsec tunnel stays with the host** - what the fast path does with the
-  mark of a packet it encrypts or decrypts has not been measured, so the drivers leave such a connection
-  with the host, where pf writes the mark
-  ([os-xgs-npu#1507](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1507)). While a class has a queue
-  in the switch every IPv4 connection has a mark, so none of them that goes through a tunnel is forwarded
-  in hardware. Seen on an XGS 3300 on 2026-12-27: with the rule that sets 0 loaded, a connection through
-  the tunnel was not in the driver's table; without that one rule it was;
+- **through an IPsec tunnel a connection of a class stays with the host** - the fast path writes the mark
+  into the packet it encrypts, and a DSCP of 0 into the tunnel's own header, which is all that the switch,
+  or a provider, sees of it. The host writes the mark into both, so a tunnel's frames of a class get the
+  class's queue in the switch. A connection no class marks goes into hardware, with the 0 of the rule above
+  or without a mark. So it is from os-xgs-npu 1.0.0-beta.1 on
+  ([flow-dscp-tunnel-2026-12-30](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/flow-dscp-tunnel-2026-12-30.md)).
+  Before, every marked connection through a tunnel stayed with the host, one with a mark of 0 too, and the
+  tunnel's header had a DSCP of 0: no frame of a tunnel got a class's queue;
 - **the switch queues every frame from the coprocessor in queue 0** - marked or not, whatever port 0's
   ingress map says
   ([qsched-2026-10-25](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/qsched-2026-10-25.md)),
