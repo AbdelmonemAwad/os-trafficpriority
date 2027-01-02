@@ -57,6 +57,20 @@ Priority for chosen traffic - voice, games, the firewall's own management. The g
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#how-a-class-marks-its-connections">How a class marks its connections</a> &middot; <a href="#groups-and-users-applications-and-categories">Groups and users, applications and categories</a> &middot; <a href="#the-switchs-queues">The switch's queues</a> &middot; <a href="#following-firewall-shaper">Following Firewall: Shaper</a> &middot; <a href="#on-a-sophos-xgs">On a Sophos XGS</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
+<p>
+<a href="https://npuforge.org/docs/manual/traffic-priority/"><picture>
+  <source media="(min-width: 641px) and (prefers-color-scheme: dark)" srcset="https://npuforge.org/readme/tour/os-trafficpriority-dark.svg">
+  <source media="(min-width: 641px) and (prefers-color-scheme: light)" srcset="https://npuforge.org/readme/tour/os-trafficpriority-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://npuforge.org/readme/tour/os-trafficpriority-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://npuforge.org/readme/tour/os-trafficpriority-narrow-light.svg">
+  <img src="https://npuforge.org/readme/tour/os-trafficpriority-light.svg" alt="XGS: Traffic Priority in OPNsense on an XGS 3300, one tab after the other, and under each page what was measured: 0 % lost of a call of 40 Mbit/s beside a download, over a line of 100. Without the class it was 37 %; 0.38 ms for a marked packet beside a full line of 1 Gbit/s; 9.27 ms without a class; 900.6 of 900 Mbit/s out of a port whose limit the switch keeps, not the firewall; 59.6 % of the line for a user whose class is to have 60 at the least." width="100%">
+</picture></a>
+</p>
+
+**Its page** on the second XGS 3300 with the lab's own traffic, one tab after the other, and under each what was
+measured. What each part of it does, step by step:
+[the user guide](https://npuforge.org/docs/manual/traffic-priority/).
+
 ## What it does
 
 **Firewall: Traffic Priority** (XGS: Traffic Priority when os-xgs-npu is installed), one page:
