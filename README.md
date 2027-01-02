@@ -22,6 +22,10 @@
 
 Priority for chosen traffic - voice, games, the firewall's own management. The goal is strict priority where that traffic actually flows, in the queues of an XGS appliance's coprocessor and switch, which forwarded traffic never leaves. The first part marks the chosen connections with a DSCP, through pf; the second, on an XGS 3300 with os-xgs-npu, gives the first two DSCPs a queue of their own in the switch - strict, or weighted with a guaranteed minimum - setting the DSCP of every other IPv4 connection to 0 meanwhile, and follows Firewall: Shaper into the switch where the switch can do what a rule does; the third chooses connections by who opens them and what they go to - groups and users of os-useridentity, applications and categories of os-appcontrol - through those plugins' own tables.
 
+**How to use its page**, tab by tab, with pictures and what each value means:
+[the user guide](https://npuforge.org/docs/manual/traffic-priority/), and
+[the same in Arabic](https://npuforge.org/ar/manual/traffic-priority/).
+
 > **1.0.7, the latest release (2027-01-01):** the page says what a class does to a connection through an IPsec
 > tunnel as it is from os-xgs-npu 1.0.0-beta.1 on ([its
 > notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.7)). 1.0.6 (2026-12-29): one
@@ -454,13 +458,8 @@ stays counted while it is open.
   [a4-2026-11-17.png](docs/images/measurements/a4-2026-11-17.png). To be measured with these classes: a
   part from a Firewall: Shaper weight; a pipe's limit at the port was measured on 2026-11-30
   ([Following Firewall: Shaper](#following-firewall-shaper)).
-- **page in a browser** - not photographed yet. On 2026-11-17 the rules pfctl loads, the mark in
-  hardware with a class's match rule, Marked now and a refusal were tried on an XGS 3300, with the
-  first part's files where the installer puts them. The XGS 136 followed on 2026-11-20 - a class's rule
-  from a user's table marking the replies of the user's downloads, and the removal leaving none of its
-  rules - and the second XGS 3300 on 2026-11-29 and 2026-11-30, the plugin installed as a user installs
-  it ([What is tested](#what-is-tested)). A class's mark in hardware is not measured on the XGS 136, where
-  only a normalization rule's was.
+- **a class's mark in hardware on the XGS 136** - not measured there, where only a normalization rule's was.
+  On the XGS 3300 it was ([What is tested](#what-is-tested)).
 - **the firewall's own outgoing connections** - a class matches where connections come in, so a
   connection the firewall opens itself (its own DNS queries, say) is not marked; one opened to it -
   the GUI, SSH - is, both ways.
