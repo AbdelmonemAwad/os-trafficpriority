@@ -16,6 +16,11 @@ read, never written. Off by default.
 Plugin Changelog
 ================
 
+1.0.8
+
+* Every column of the tables can be reached in a window of 1280 pixels,
+  and no word in them is cut
+
 1.0.7
 
 * The page says what happens to a connection through an IPsec tunnel on
