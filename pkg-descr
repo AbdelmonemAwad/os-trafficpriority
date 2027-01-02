@@ -18,8 +18,14 @@ Plugin Changelog
 
 1.0.8
 
-* Every column of the tables can be reached in a window of 1280 pixels,
-  and no word in them is cut
+* In a window of 1280 pixels, as on many laptops, every column of the
+  tables can be reached: where one is out of view, a bar under the table
+  leads to it. That bar was missing. A value, or the name of a column,
+  that is longer than its column goes on in a second line and is no
+  longer cut (AbdelmonemAwad/os-xgs-npu#1661)
+* In the table of the classes each column has the width that its name
+  and its words need. At 1280 pixels the bar leads to the last three,
+  "Set DSCP" among them
 
 1.0.7
 
