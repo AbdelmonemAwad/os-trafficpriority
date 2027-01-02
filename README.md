@@ -26,9 +26,11 @@ Priority for chosen traffic - voice, games, the firewall's own management. The g
 [the user guide](https://npuforge.org/docs/manual/traffic-priority/), and
 [the same in Arabic](https://npuforge.org/ar/manual/traffic-priority/).
 
-> **1.0.7, the latest release (2027-01-01):** the page says what a class does to a connection through an IPsec
-> tunnel as it is from os-xgs-npu 1.0.0-beta.1 on ([its
-> notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.7)). 1.0.6 (2026-12-29): one
+> **1.0.8, the latest release (2027-01-02):** every column of the tables can be reached in a window of 1280
+> pixels ([its
+> notes](https://github.com/AbdelmonemAwad/os-trafficpriority/releases/tag/v1.0.8)). 1.0.7 (2027-01-01): the
+> page says what a class does to a connection through an IPsec tunnel as it is from os-xgs-npu 1.0.0-beta.1
+> on. 1.0.6 (2026-12-29): one
 > run at a time for the switch's queues, and a switch that gives no answer is no longer taken for none.
 > 1.0.5 (2026-12-26) brought the self-check.
 >
