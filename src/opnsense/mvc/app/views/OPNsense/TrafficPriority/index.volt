@@ -33,12 +33,11 @@
     /* KIT-CSS-END */
     /* a DSCP's cell begins as its own words do: on an Arabic page "EF (46)" stood with the number in front */
     .tabulator-cell[tabulator-field="dscp"] { unicode-bidi: plaintext; text-align: -webkit-match-parent; text-align: match-parent; }
-    /* A grid whose columns fill the width shows a one-pixel sideways bar when no vertical one takes
-       the difference; wide screens never need to scroll it sideways. */
-    @media (min-width: 768px) {
-        #{{ formGridClass['table_id'] }} .tabulator-tableholder, #grid-applied .tabulator-tableholder,
-        #grid-shaper .tabulator-tableholder { overflow-x: hidden; }
-    }
+    /* A theme's line of one pixel beside a grid's rows makes them wider than the grid, and a bar stood under each
+       table: without that line a bar is there when a column is out of view, and it leads to it. */
+    .tabulator .tabulator-tableholder, .tabulator .tabulator-tableholder .tabulator-table { border-left-width: 0; border-right-width: 0; }
+    /* a title of two words takes two lines; a word is never parted */
+    .tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-title { white-space: normal; word-break: normal; }
 </style>
 
 <script>
@@ -389,7 +388,8 @@
             set: '/api/trafficpriority/settings/set_class/',
             add: '/api/trafficpriority/settings/add_class/',
             del: '/api/trafficpriority/settings/del_class/',
-            toggle: '/api/trafficpriority/settings/toggle_class/'
+            toggle: '/api/trafficpriority/settings/toggle_class/',
+            options: { responsive: true }
         });
 
         /* What pf holds of each class, from the status script by the class's label; the API escapes what
@@ -398,6 +398,7 @@
             search: '/api/trafficpriority/service/search_applied',
             options: {
                 selection: false,
+                responsive: true,
                 formatters: {
                     name: function (column, row) {
                         return '<span class="' + (row.enabled ? '' : 'text-muted') + '">' + row.description + '</span>';
@@ -452,6 +453,7 @@
             search: '/api/trafficpriority/service/search_shaper',
             options: {
                 selection: false,
+                responsive: true,
                 formatters: {
                     direction: function (column, row) {
                         return directions[row.direction] || row.direction;
